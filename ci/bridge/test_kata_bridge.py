@@ -5,6 +5,7 @@ import io
 import json
 import unittest
 import zipfile
+from unittest import mock
 
 import kata_bridge as kb
 from test_bridge import FakeGitHub, REPO, SHA_A, SHA_B
@@ -37,10 +38,11 @@ class Kata:
     """Records argv; `show` answers with a revision, `close` with a scripted rc."""
 
     def __init__(self, close_rcs=(0,), comment_rc=0, label_rc=0, revisions=(5, 6),
-                 label_rm_rc=0):
+                 label_rm_rc=0, metadata=None, status="open", stderr=""):
         self.argv, self.close_rcs = [], list(close_rcs)
         self.comment_rc, self.label_rc, self.revisions = comment_rc, label_rc, list(revisions)
         self.label_rm_rc = label_rm_rc
+        self.metadata, self.status, self.stderr = metadata, status, stderr
 
     def __call__(self, cmd):
         self.argv.append(cmd[1:])
@@ -49,9 +51,16 @@ class Kata:
         class R:
             stdout, stderr, returncode = "", "", 0
         if verb == "show":
-            R.stdout = json.dumps({"issue": {"revision": self.revisions.pop(0)}})
+            # The last revision repeats once the scripted ones are spent.
+            rev = self.revisions.pop(0) if len(self.revisions) > 1 else self.revisions[0]
+            issue = {"revision": rev, "status": self.status}
+            if self.metadata is not None:
+                issue["metadata"] = self.metadata
+            R.stdout = json.dumps({"issue": issue})
         elif verb == "close":
             R.returncode = self.close_rcs.pop(0)
+            if R.returncode:
+                R.stderr = self.stderr
         elif verb == "comment":
             R.returncode = self.comment_rc
         elif verb == "label":
@@ -155,9 +164,26 @@ class Landed(unittest.TestCase):
         self.assertEqual(k.argv, [])
 
     def test_a_failed_close_fails_the_job(self):
+        # A definite refusal (not 6, not 7) is not retried; kata is asked once
+        # more, and the issue is told (kata jibot-code#m9c1). Its record names
+        # no pull request, so it is not labelled.
         k = Kata(close_rcs=(1,))
-        rc = kb.main(["landed"], landed_env(), opener=landed_gh([pr()]), runner=k)
+        rc, out, _ = captured(lambda: kb.main(["landed"], landed_env(),
+                                              opener=landed_gh([pr()]), runner=k))
         self.assertEqual(rc, 1)
+        self.assertEqual(k.verbs(), ["label", "show", "close", "show", "comment", "show"])
+        self.assertIn("kata did not take the close (rc 1)", k.argv[4][3])
+        self.assertIn("NOT labelled", out)
+
+    def test_a_failed_close_false_comment_is_reported(self):
+        k = Kata(comment_rc=1)
+        rc, out, _ = captured(lambda: kb.main(
+            ["landed"], landed_env(), opener=landed_gh([pr(body=BODY + "\nclose: false")]),
+            runner=k))
+        self.assertEqual(rc, 1)
+        self.assertEqual(k.verbs(), ["comment", "comment"])
+        self.assertIn("not recorded", k.argv[1][3])
+        self.assertIn("::error", out)
 
     # --- the kata target is bound to this repository (kata jibot-code#3vb4)
     def refused(self, env, pulls, reason):
@@ -213,6 +239,313 @@ class Landed(unittest.TestCase):
         self.assertEqual(projects, ["nanoclaw"] * 3 + ["jibot-code"] * 3)
         self.assertEqual(k.argv[2][1], "aaaa")
         self.assertEqual(k.argv[5][1], "kc3m")
+
+
+# --- kata jibot-code#m9c1, ported by jibot-code#zr7w: the landing of
+# 2026-12-02 the bridge failed to record, replayed from its run's inputs.
+NANOCLAW = "ito-works/nanoclaw-private"
+JBZ_BEFORE = "a6914311b6979838d192f73cb9405295b1bbd220"
+JBZ_MERGE = "272528ac148ccb61b3df2ea01fb91b70c6f9983b"
+JBZ_HEAD = "bde81d94da354d85209fb4c402df2ad42969551e"
+JBZ_BODY = "\n".join([
+    "Landing handoff for nanoclaw/0jbz-nanoclaw-fork-email-channel-trusts-the-f.", "",
+    "kata: jibot-code#0jbz", "repo: nanoclaw",
+    "branch: 0jbz-nanoclaw-fork-email-channel-trusts-the-f",
+    "attempt: 20261202T000424Z.dc170f", "host: azbdmini",
+    "worktree: /Users/joi/repos/.worktrees/0jbz-nanoclaw-fork-email-channel-trusts-the-f",
+    "dispatch_id: azbdmini-1796169335-58385", "close: true"])
+JBZ_RECORD = {"pr": {"url": "https://github.com/%s/pull/39" % NANOCLAW, "repo": "nanoclaw",
+                     "branch": "0jbz-nanoclaw-fork-email-channel-trusts-the-f",
+                     "head": JBZ_HEAD, "attempt": "20261202T000424Z.dc170f"}}
+
+
+def nc_pr(number=39, body=JBZ_BODY, head=JBZ_HEAD, merge=JBZ_MERGE):
+    return {"number": number, "merged_at": "2026-12-02T00:12:15Z",
+            "merge_commit_sha": merge,
+            "base": {"ref": "main", "repo": {"full_name": NANOCLAW}},
+            "body": body, "head": {"sha": head}, "state": "closed",
+            "html_url": "https://github.com/%s/pull/%d" % (NANOCLAW, number)}
+
+
+def nc_env(**kw):
+    e = {"GITHUB_REPOSITORY": NANOCLAW, "GITHUB_TOKEN": "t", "KATA_BIN": "kata",
+         "KATA_PROJECTS": "jibot-code", "BRIDGE_BEFORE": JBZ_BEFORE,
+         "BRIDGE_AFTER": JBZ_MERGE, "BRIDGE_SELF_RUN_ID": "46776793769",
+         "BRIDGE_SELF_RUN_ATTEMPT": "1"}
+    e.update(kw)
+    return e
+
+
+def nc_gh(pulls):
+    return FakeGitHub({
+        ("GET", "/repos/%s/compare/%s...%s" % (NANOCLAW, JBZ_BEFORE, JBZ_MERGE)):
+            {"commits": [{"sha": JBZ_MERGE}]},
+        ("GET", "/repos/%s/commits/%s/pulls" % (NANOCLAW, JBZ_MERGE)): pulls})
+
+
+class Replay0jbz(unittest.TestCase):
+    """Run 46776793769: PR 39, `kata close` exited 7 (a transport failure:
+    kata's 5 s default budget against a remote daemon), and jibot-code#0jbz
+    stayed open until it was closed by hand."""
+
+    def run_it(self, k, pulls=None):
+        naps = []
+        rc, out, err = captured(lambda: kb.main(
+            ["landed"], nc_env(), opener=nc_gh(pulls or [nc_pr()]),
+            runner=k, sleep=naps.append))
+        return rc, out, err, naps
+
+    def test_a_close_lost_in_transport_is_sent_again_verbatim_and_closes(self):
+        k = Kata(close_rcs=(7, 0),
+                 stderr="kata: selected daemon timed out while reading response headers")
+        rc, out, err, naps = self.run_it(k)
+        self.assertEqual(rc, 0)
+        self.assertEqual(k.verbs(), ["label", "show", "close", "close"])
+        # The SAME request: kata fingerprints the key with it, so a replay of
+        # a close that did land returns that close.
+        self.assertEqual(k.argv[2], k.argv[3])
+        close = k.argv[2]
+        self.assertEqual(close[1], "0jbz")
+        self.assertIn("commit:%s" % JBZ_MERGE, close)
+        self.assertEqual(close[close.index("--idempotency-key") + 1],
+                         "repoman-nanoclaw-0jbz-20261202T000424Z.dc170f-%s" % JBZ_MERGE)
+        self.assertEqual(naps, [kb.TRANSPORT_RETRY_S])
+        self.assertIn("timed out while reading response headers", err)
+        self.assertIn("#39 closed", out)
+
+    def test_a_daemon_that_stays_down_leaves_the_comment_and_the_label(self):
+        k = Kata(close_rcs=(7, 7, 7), metadata=JBZ_RECORD)
+        rc, out, _err, naps = self.run_it(k)
+        self.assertEqual(rc, 1)
+        # After the last failure kata is asked once more whether it closed;
+        # the comment goes first, then the record is read, then the label.
+        self.assertEqual(k.verbs(), ["label", "show", "close", "close", "close",
+                                     "show", "comment", "show", "label"])
+        self.assertEqual(len(naps), kb.TRANSPORT_RETRIES)
+        comment = k.argv[6]
+        self.assertEqual(comment[1], "0jbz")
+        text = comment[3]
+        self.assertIn("pull request #39 merged as %s, not recorded" % JBZ_MERGE, text)
+        self.assertIn("rc 7, the daemon was unreachable", text)
+        self.assertIn("gh run rerun 46776793769 -R ito-works/nanoclaw-private --failed", text)
+        self.assertIn("https://github.com/ito-works/nanoclaw-private/actions/runs/46776793769",
+                      text)
+        self.assertEqual(comment[comment.index("--idempotency-key") + 1],
+                         "kata-bridge-unrecorded-ito-works-nanoclaw-private-39-%s-46776793769-1"
+                         % JBZ_MERGE)
+        self.assertEqual(k.argv[8][:4], ["label", "add", "0jbz", "needs-review"])
+        self.assertIn("told jibot-code#0jbz its landing was not recorded", out)
+
+    def test_an_issue_that_does_not_record_this_pull_request_is_told_but_not_labelled(self):
+        # A body pointed at an unrelated issue cannot put `needs-review`, which
+        # dispatch refuses, on it.
+        for metadata in (None, {"pr": dict(JBZ_RECORD["pr"],
+                                           url="https://github.com/%s/pull/9" % NANOCLAW)}):
+            k = Kata(close_rcs=(7, 7, 7), metadata=metadata)
+            rc, out, _err, _naps = self.run_it(k)
+            self.assertEqual(rc, 1)
+            self.assertEqual(k.verbs()[-3:], ["show", "comment", "show"])
+            self.assertIn("NOT labelled", out)
+            self.assertIn("::error title=kata-bridge: landing not recorded::", out)
+
+    def test_a_transport_failure_then_a_stale_revision_rereads_once_with_the_same_key(self):
+        k = Kata(close_rcs=(7, 6, 0))
+        rc, _out, _err, _naps = self.run_it(k)
+        self.assertEqual(rc, 0)
+        self.assertEqual(k.verbs(), ["label", "show", "close", "close", "show", "close"])
+        first, last = k.argv[2], k.argv[5]
+        self.assertEqual(first[first.index("--if-match") + 1], "5")
+        self.assertEqual(last[last.index("--if-match") + 1], "6")
+        self.assertEqual(first[first.index("--idempotency-key") + 1],
+                         last[last.index("--idempotency-key") + 1])
+
+    def test_a_redrive_after_a_close_by_hand_is_not_a_failure(self):
+        # 0jbz was closed by hand on 2026-12-02; re-running the run is safe.
+        k = Kata(status="closed")
+        rc, out, _err, _naps = self.run_it(k)
+        self.assertEqual((rc, k.verbs()), (0, ["label", "show"]))
+        self.assertIn("already closed", out)
+
+    def test_a_comment_kata_cannot_take_goes_on_the_run_as_an_error(self):
+        k = Kata(close_rcs=(7, 7, 7), comment_rc=7, metadata=JBZ_RECORD)
+        rc, out, _err, _naps = self.run_it(k)
+        self.assertEqual(rc, 1)
+        self.assertNotIn("label", k.verbs()[6:])
+        self.assertIn("::error title=kata-bridge: landing not recorded::", out)
+        self.assertIn("gh run rerun 46776793769", out)
+
+    def test_a_failed_pr_open_removal_after_a_close_is_not_unrecorded(self):
+        k = Kata(label_rm_rc=1)
+        rc, _out, _err, _naps = self.run_it(k)
+        self.assertEqual((rc, k.verbs()), (1, ["label", "show", "close"]))
+
+    def test_without_the_run_id_the_comment_still_says_how_to_redrive(self):
+        k = Kata(close_rcs=(7, 7, 7), metadata=JBZ_RECORD)
+        env = nc_env()
+        del env["BRIDGE_SELF_RUN_ID"]
+        rc, _out, _ = captured(lambda: kb.main(
+            ["landed"], env, opener=nc_gh([nc_pr()]), runner=k, sleep=lambda s: None))
+        self.assertEqual(rc, 1)
+        comment = [a for a in k.argv if a[0] == "comment"][0]
+        self.assertIn("Re-run the kata-bridge push run for this merge.", comment[3])
+        self.assertEqual(comment[comment.index("--idempotency-key") + 1],
+                         "kata-bridge-unrecorded-ito-works-nanoclaw-private-39-%s-0-1"
+                         % JBZ_MERGE)
+
+
+class UnrecordedEdges(unittest.TestCase):
+    """The m9c1 review findings, carried over with the port."""
+
+    def run_it(self, runner, pulls=None, **env_kw):
+        return captured(lambda: kb.main(
+            ["landed"], nc_env(**env_kw), opener=nc_gh(pulls or [nc_pr()]),
+            runner=runner, sleep=lambda s: None))
+
+    def test_kata_output_cannot_write_a_workflow_command_into_the_log(self):
+        evil = "::error::forged ##[stop-commands]tok\n::warning::second"
+        k = Kata(close_rcs=(1,), stderr=evil,
+                 metadata={"pr": {"url": evil, "head": JBZ_HEAD}})
+        rc, out, err = self.run_it(k)
+        self.assertEqual(rc, 1)
+        prefix = "::error title=kata-bridge: landing not recorded::"
+        for line in (out + err).splitlines():
+            self.assertNotIn("##[", line)
+            if line.startswith("::"):
+                self.assertTrue(line.startswith(prefix), line)
+                self.assertNotIn("::error::", line[len(prefix):])
+        self.assertIn("forged", err)  # said, but defused
+
+    def test_a_kata_binary_that_cannot_start_is_reported_on_the_run(self):
+        with mock.patch.object(kb.subprocess, "run", side_effect=FileNotFoundError("kata")):
+            rc, out, err = captured(lambda: kb.landed(
+                nc_env(), opener=nc_gh([nc_pr()]), sleep=lambda s: None))
+        self.assertEqual(rc, 1)
+        self.assertIn("could not start kata: FileNotFoundError", err)
+        self.assertIn("::error title=kata-bridge: landing not recorded::", out)
+
+    def test_a_close_whose_replies_were_all_lost_but_which_landed_is_recorded(self):
+        k = Kata(close_rcs=(7, 7, 7))
+        statuses = iter(["open", "closed"])
+        real = k.__call__
+
+        def runner(cmd):
+            if cmd[1] == "show":
+                k.status = next(statuses)
+            return real(cmd)
+        rc, out, _ = self.run_it(runner)
+        self.assertEqual(rc, 0)
+        self.assertNotIn("comment", k.verbs())
+        self.assertIn("kata shows it closed", out)
+
+    def test_past_the_budget_no_retry_is_spent(self):
+        k = Kata(close_rcs=(7,))
+        clock = iter([0, 0, kb.LANDED_BUDGET_S, kb.LANDED_BUDGET_S + 1, kb.LANDED_BUDGET_S + 2])
+        with mock.patch.object(kb, "_now", lambda: next(clock, kb.LANDED_BUDGET_S + 9)):
+            rc, _out, _ = self.run_it(k)
+        self.assertEqual(rc, 1)
+        self.assertEqual(k.verbs().count("close"), 1)
+
+    def test_a_pull_request_reached_after_the_budget_is_annotated_not_attempted(self):
+        k = Kata()
+        with mock.patch.object(kb, "_now", side_effect=[0, kb.LANDED_BUDGET_S]):
+            rc, out, _ = self.run_it(k)
+        self.assertEqual((rc, k.argv), (1, []))
+        self.assertIn("out of time", out)
+        self.assertIn("::error", out)
+
+    def test_slow_kata_across_two_pull_requests_ends_inside_the_job_limit(self):
+        # Every kata call takes the full 30 s and every close is lost. No kata
+        # call may START after KATA_STOP_S, the pull request not reached gets
+        # its annotation, and the last call ends inside the 600 s job limit.
+        second = nc_pr(number=40, body=JBZ_BODY.replace("0jbz", "zzzz"), head=SHA_B)
+        clock = [0.0]
+        starts = []
+        k = Kata(close_rcs=(7,) * 20, revisions=tuple(range(5, 40)), metadata=JBZ_RECORD)
+
+        def slow(cmd):
+            starts.append(clock[0])
+            clock[0] += 30
+            return k(cmd)
+
+        def nap(seconds):
+            clock[0] += seconds
+        with mock.patch.object(kb, "_now", lambda: clock[0]):
+            rc, out, _ = captured(lambda: kb.main(
+                ["landed"], nc_env(), opener=nc_gh([nc_pr(), second]),
+                runner=slow, sleep=nap))
+        self.assertEqual(rc, 1)
+        self.assertTrue(all(t < kb.KATA_STOP_S for t in starts), starts)
+        self.assertLess(clock[0], 600)
+        for ref, number in (("0jbz", 39), ("zzzz", 40)):
+            self.assertTrue("told jibot-code#%s" % ref in out
+                            or ("::error" in out and "#%d merged" % number in out), out)
+        self.assertIsNone(kb._kata_stop)
+
+    def test_kata_calls_stop_at_the_hard_stop_and_the_landing_is_annotated(self):
+        clock = [kb.KATA_STOP_S - 31.0]
+        k = Kata(close_rcs=(7,) * 5)
+
+        def slow(cmd):
+            clock[0] += 30
+            return k(cmd)
+        # The landing path starts at 0 and is admitted; the clock then jumps.
+        times = iter([0.0, 0.0])
+        with mock.patch.object(kb, "_now", lambda: next(times, clock[0])):
+            rc, out, err = self.run_it(slow)
+        self.assertEqual(rc, 1)
+        # The label rm starts at STOP-31 and the show at STOP-1; the close,
+        # at STOP+29, is never sent, and neither is the comment.
+        self.assertEqual(k.verbs(), ["label", "show"])
+        self.assertIn("not sent: the job is out of time", err)
+        self.assertIn("::error", out)
+
+    def test_an_exception_inside_land_one_still_serves_the_next_pull_request(self):
+        second = nc_pr(number=40, body=JBZ_BODY.replace("0jbz", "zzzz"), head=SHA_B)
+        k = Kata(revisions=(5, 6, 7, 8))
+        real = kb.land_one
+        calls = []
+
+        def flaky(pr, *a, **kw):
+            calls.append(pr["number"])
+            if pr["number"] == 39:
+                raise ValueError("boom")
+            return real(pr, *a, **kw)
+        with mock.patch.object(kb, "land_one", flaky):
+            rc, out, _ = self.run_it(k, pulls=[nc_pr(), second])
+        self.assertEqual(rc, 1)
+        self.assertEqual(calls, [39, 40])
+        self.assertIn("#40 closed", out)
+        self.assertIn("the bridge failed: ValueError", k.argv[0][3])
+
+    def test_an_undeclared_project_is_never_commented_on_even_after_an_exception(self):
+        body = JBZ_BODY.replace("kata: jibot-code#0jbz", "kata: other#0jbz")
+        k = Kata()
+        with mock.patch.object(kb, "land_one", side_effect=KeyError("x")):
+            rc, out, _ = self.run_it(k, pulls=[nc_pr(body=body)])
+        self.assertEqual((rc, k.argv), (1, []))
+        self.assertIn("::error", out)
+
+    def test_a_pull_request_from_another_repository_is_never_commented_on(self):
+        foreign = nc_pr()
+        foreign["base"]["repo"]["full_name"] = "Someone/else"
+        k = Kata()
+        with mock.patch.object(kb, "land_one", side_effect=ValueError("x")):
+            rc, out, _ = self.run_it(k, pulls=[foreign])
+        self.assertEqual((rc, k.argv), (1, []))
+        self.assertIn("::error", out)
+
+
+class KataTimeout(unittest.TestCase):
+    def test_main_gives_kata_a_budget_longer_than_its_5s_default(self):
+        with mock.patch.dict(kb.os.environ, {}, clear=False):
+            kb.os.environ.pop("KATA_HTTP_TIMEOUT", None)
+            kb.main(["nonsense"], landed_env(), runner=Kata())
+            self.assertEqual(kb.os.environ["KATA_HTTP_TIMEOUT"], "30s")
+
+    def test_an_operators_setting_is_kept(self):
+        with mock.patch.dict(kb.os.environ, {"KATA_HTTP_TIMEOUT": "90s"}):
+            kb.main(["nonsense"], landed_env(), runner=Kata())
+            self.assertEqual(kb.os.environ["KATA_HTTP_TIMEOUT"], "90s")
 
 
 def artifact_zip(text):

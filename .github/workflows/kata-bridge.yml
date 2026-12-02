@@ -49,7 +49,11 @@ jobs:
     # repository to compare.
     if: github.repository_owner == 'ito-works' && (github.event_name == 'push' || (github.event_name == 'workflow_run' && github.event.workflow_run.head_repository.full_name == github.repository) || (github.event_name == 'pull_request_target' && github.event.pull_request.head.repo.full_name == github.repository))
     runs-on: [self-hosted, macOS, mujin-bridge]
-    timeout-minutes: 5
+    # Above the landing path's own clocks (no pull request begun after 5 min,
+    # no kata call after 7: LANDED_BUDGET_S, KATA_STOP_S), so the bridge, not
+    # the runner, decides when to stop and says what it left unrecorded
+    # (kata jibot-code#m9c1, ported by jibot-code#zr7w).
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
@@ -87,4 +91,8 @@ jobs:
           BRIDGE_RUN_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
           BRIDGE_RUN_BRANCH: ${{ github.event.workflow_run.head_branch }}
           BRIDGE_RUN_URL: ${{ github.event.workflow_run.html_url }}
+          # This run, so a landing it cannot record names the run and the one
+          # command that re-drives it (kata jibot-code#m9c1).
+          BRIDGE_SELF_RUN_ID: ${{ github.run_id }}
+          BRIDGE_SELF_RUN_ATTEMPT: ${{ github.run_attempt }}
         run: python3 ci/bridge/kata_bridge.py "$BRIDGE_MODE"
