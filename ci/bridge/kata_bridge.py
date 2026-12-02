@@ -32,6 +32,15 @@ the project its body names must be in the repository variable KATA_PROJECTS
 (`bound`, kata jibot-code#3vb4). Anything else is skipped with the reason
 printed, and kata is not touched.
 
+A landing the bridge cannot record — kata does not take the close after its
+retries, or the bridge itself fails on it — is not left to a red run nobody
+reads (kata jibot-code#m9c1, ported by jibot-code#zr7w): the issue the body
+names gets a comment saying it merged and was not recorded, why, and the one
+command that re-drives the run, then `needs-review` when the issue's own kata
+`pr` record names this pull request. A close whose outcome is unknown (kata
+exit 7) is sent again verbatim, and kata's own error line is printed on the
+job.
+
 NOT built yet, and reported rather than faked when they come up: the one
 automatic retry of a deferred gate (needs Actions: write), the landing record
 and reconciler, and the waived-landing alert.
@@ -42,6 +51,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 import urllib.error
 import urllib.request
 import zipfile
@@ -61,16 +71,97 @@ ZERO_SHA = "0" * 40
 PR_OPEN_LABEL = "pr-open"
 
 
+# kata's exit codes (kata v0.23.0 cmd/kata/helpers.go). 7 is a transport
+# failure on the request to the daemon — a timeout or a dropped connection —
+# so the outcome of a mutation sent with it is unknown (kata jibot-code#m9c1).
+DAEMON_UNAVAILABLE_EXIT = 7
+# kata's default per-request budget is 5 s; the bridge reaches the daemon over
+# the tailnet, and the 0jbz close of 2026-12-02 (PR 39) died on it.
+KATA_HTTP_TIMEOUT = "30s"
+# A close whose outcome is unknown is sent again, verbatim, this many times.
+TRANSPORT_RETRIES = 2
+TRANSPORT_RETRY_S = 3
+UNRECORDED_LABEL = "needs-review"
+# The job's own limit is timeout-minutes in kata-bridge.yml. Past this many
+# seconds the landing path stops retrying and stops calling kata, and spends
+# what is left saying, on the run, which landings were not recorded: a job the
+# runner kills says nothing at all.
+#
+# Two clocks, both from the start of the landing path (before discovery):
+# no pull request is begun after LANDED_BUDGET_S, and no kata call is begun
+# after KATA_STOP_S. A call takes at most KATA_HTTP_TIMEOUT (30 s) and a
+# GitHub read 30 s, so the job ends well inside its 600 s limit with the
+# annotations printed.
+LANDED_BUDGET_S = 5 * 60
+KATA_STOP_S = 7 * 60
+RETRY_HEADROOM_S = 90
+_now = time.monotonic
+_kata_stop = None  # set by `landed` for its own duration
+OUT_OF_TIME_EXIT = 124
+
+
+def _safe(text, limit=None):
+    """One line that the Actions runner cannot read as a workflow command.
+
+    Text from kata (metadata, error lines) and from GitHub reaches the job log
+    and the annotation. The runner takes `::cmd::` at a line's start and the
+    legacy `##[cmd]` anywhere in a line, so newlines are collapsed and both
+    sequences are broken apart.
+    """
+    one = " ".join(str(text).split()).replace("::", ": :").replace("##[", "## [")
+    return one[:limit] if limit else one
+
+
 # --- kata
 def kata(argv, project, kata_bin, runner=None):
-    """(rc, stdout). Never raises on a non-zero exit; the caller decides."""
+    """(rc, stdout). Never raises on a non-zero exit; the caller decides.
+
+    A failure prints kata's own first error line, so a red run says why
+    (run 46776793769 said only "rc 7"). kata's errors carry no token.
+    """
     cmd = [kata_bin] + list(argv) + ["--project", project, "--agent"]
-    done = (runner or _run)(cmd)
+    done = _call(cmd, runner)
+    if done.returncode != 0:
+        print("kata-bridge: kata %s rc %d: %s"
+              % (" ".join(str(a) for a in list(argv)[:2]), done.returncode,
+                 _first_line(getattr(done, "stderr", "") or done.stdout or "")),
+              file=sys.stderr)
     return done.returncode, (done.stdout or "")
 
 
+class _Skipped:
+    """A kata call not made because the landing path is out of time."""
+    returncode, stdout, stderr = OUT_OF_TIME_EXIT, "", "not sent: the job is out of time"
+
+
+def _call(cmd, runner=None):
+    if _kata_stop is not None and _now() >= _kata_stop:
+        return _Skipped()
+    return (runner or _run)(cmd)
+
+
+def _first_line(text, limit=300):
+    for line in (text or "").splitlines():
+        if line.strip():
+            return _safe(line, limit)
+    return "(no output)"
+
+
+class _Launch:
+    """What `_run` returns when kata could not be started at all."""
+
+    def __init__(self, exc):
+        self.returncode, self.stdout = 127, ""
+        self.stderr = "could not start kata: %s" % type(exc).__name__
+
+
 def _run(cmd):
-    return subprocess.run(cmd, capture_output=True, text=True)
+    # A missing or non-executable kata is a failed call like any other, so the
+    # landing is reported and the next pull request is still served.
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True)
+    except OSError as exc:
+        return _Launch(exc)
 
 
 def apply_labels(ref, project, add, rm, kata_bin, runner=None):
@@ -113,19 +204,48 @@ def bound(pr, meta, env):
     return pr_meta.project_declared(meta, env.get("KATA_PROJECTS"))
 
 
-def kata_revision(ref, project, kata_bin, runner=None):
-    """The issue's revision, through the real JSON contract."""
-    done = (runner or _run)([kata_bin, "show", ref, "--project", project, "--json"])
+def kata_issue(ref, project, kata_bin, runner=None):
+    """(revision, status, metadata) of the issue, through the real JSON contract."""
+    done = _call([kata_bin, "show", ref, "--project", project, "--json"], runner)
     if done.returncode != 0:
-        raise BridgeError("kata show %s failed (rc %d)" % (ref, done.returncode))
+        raise BridgeError("kata show %s failed (rc %d): %s" % (
+            ref, done.returncode,
+            _first_line(getattr(done, "stderr", "") or done.stdout or "")))
     try:
-        doc = json.loads(done.stdout)
-        rev = doc["issue"]["revision"]
+        issue = json.loads(done.stdout)["issue"]
+        rev = issue["revision"]
     except (ValueError, KeyError, TypeError):
         raise BridgeError("kata show %s: no issue.revision in the reply" % ref)
-    if not isinstance(rev, int):
+    if not isinstance(rev, int) or isinstance(rev, bool):
         raise BridgeError("kata show %s: revision is not an integer" % ref)
-    return rev
+    return rev, issue.get("status"), issue.get("metadata")
+
+
+def kata_revision(ref, project, kata_bin, runner=None):
+    """The issue's revision, through the real JSON contract."""
+    return kata_issue(ref, project, kata_bin, runner)[0]
+
+
+def pull_url(pr, repo):
+    """The pull request's own web URL, as repoman-submit records it."""
+    url = pr.get("html_url")
+    if isinstance(url, str) and url:
+        return url
+    return "https://github.com/%s/pull/%s" % (repo, pr.get("number"))
+
+
+def kata_pr_record(meta, env, runner=None):
+    """(record, why): the `pr` handoff record on the issue the body names, or
+    (None, why) when kata cannot be read or the issue records none."""
+    try:
+        _rev, _status, metadata = kata_issue(meta["ref"], meta["project"],
+                                             env.get("KATA_BIN", "kata"), runner)
+    except BridgeError as exc:
+        return None, "the issue's kata record could not be read (%s)" % exc
+    record = metadata.get("pr") if isinstance(metadata, dict) else None
+    if not isinstance(record, dict):
+        return None, "%s#%s records no pull request" % (meta["project"], meta["ref"])
+    return record, ""
 
 
 # --- landed
@@ -147,25 +267,32 @@ def merged_pulls(repo, before, after, token, opener=None):
     return out
 
 
-def land_one(pr, repo, main_branch, kata_bin, runner=None, projects=None):
-    """(status, detail) for one merged pull request.
+def land_one(pr, repo, main_branch, kata_bin, runner=None, projects=None,
+             sleep=None, deadline=None):
+    """(status, detail, unrecorded) for one merged pull request.
 
     `projects` is the repository's KATA_PROJECTS value. The repository half of
     `bound` is `should_close`'s own check here, against the pull request's
     base repository.
+
+    `unrecorded` is the reason the landing was NOT recorded, once the body has
+    named an issue in a declared project: kata did not take the close or the
+    landing comment. `landed` tells that issue so (kata jibot-code#m9c1). It
+    is None otherwise — including a skip, which is not this repository's
+    issue, and a close that landed but whose `pr-open` removal failed.
     """
     merge_sha = pr.get("merge_commit_sha") or ""
     ok, why = kata_close.should_close(pr, merge_sha, main_branch, repo, _base_repo(pr))
     if not ok:
-        return "skipped", why
+        return "skipped", why, None
     meta, err = pr_meta.parse_body(pr.get("body") or "")
     if err:
-        return "skipped", "pull request #%d body is malformed: %s" % (pr["number"], err)
+        return "skipped", "pull request #%d body is malformed: %s" % (pr["number"], err), None
     if "ref" not in meta:
-        return "skipped", "pull request #%d names no kata issue" % pr["number"]
+        return "skipped", "pull request #%d names no kata issue" % pr["number"], None
     ok, why = pr_meta.project_declared(meta, projects)
     if not ok:
-        return "skipped", why
+        return "skipped", why, None
     meta["head_sha"] = (pr.get("head") or {}).get("sha")
 
     if not meta["close"]:
@@ -173,7 +300,8 @@ def land_one(pr, repo, main_branch, kata_bin, runner=None, projects=None):
                      meta["project"], kata_bin, runner)
         return ("commented" if rc == 0 else "failed",
                 "%s#%s landed %s, left open (rc %d)"
-                % (meta["project"], meta["ref"], merge_sha[:8], rc))
+                % (meta["project"], meta["ref"], merge_sha[:8], rc),
+                None if rc == 0 else "the landing comment failed (kata rc %d)" % rc)
 
     # The pull request has merged, so `pr-open` is no longer true (kata
     # jibot-code#x7sm). Taken off before the close, so the close's --if-match
@@ -186,20 +314,141 @@ def land_one(pr, repo, main_branch, kata_bin, runner=None, projects=None):
     if label_rc != 0:
         note = "; label rm %s failed (rc %d)" % (PR_OPEN_LABEL, label_rc)
 
-    # One retry on a revision conflict, with the SAME idempotency key: the key
-    # is what makes the retry safe, and the new revision is what makes it work.
-    for _attempt in (1, 2):
-        revision = kata_revision(meta["ref"], meta["project"], kata_bin, runner)
-        rc, _ = kata(kata_close.close_argv(meta, merge_sha, revision),
-                     meta["project"], kata_bin, runner)
-        if rc != kata_close.REVISION_CONFLICT_EXIT:
-            break
-    return ("closed" if rc == 0 and label_rc == 0 else "failed",
-            "%s#%s closed with commit %s (rc %d)%s"
-            % (meta["project"], meta["ref"], merge_sha[:8], rc, note))
+    try:
+        revision, status, _meta = kata_issue(meta["ref"], meta["project"], kata_bin, runner)
+    except BridgeError as exc:
+        return ("failed", "%s#%s not closed: %s" % (meta["project"], meta["ref"], exc),
+                "kata could not be read (%s)" % exc)
+    if status == "closed":
+        # Closed by hand, or by an earlier attempt of this run. Nothing to
+        # record, and a re-drive after a close by hand must not go red.
+        return ("closed" if label_rc == 0 else "failed",
+                "%s#%s was already closed; landed %s%s"
+                % (meta["project"], meta["ref"], merge_sha[:8], note), None)
+
+    # The argv is built ONCE. kata fingerprints the idempotency key together
+    # with the request, so only a definite revision conflict (exit 6) may
+    # change it: one re-read, the SAME key. A transport failure (exit 7) leaves
+    # the outcome unknown, so the SAME argv is sent again — if the first one
+    # landed, the daemon returns that close; a re-read revision there would
+    # make it an idempotency_mismatch instead.
+    argv = kata_close.close_argv(meta, merge_sha, revision)
+    conflict_retried, transport_left = False, TRANSPORT_RETRIES
+    while True:
+        rc, _ = kata(argv, meta["project"], kata_bin, runner)
+        if rc == kata_close.REVISION_CONFLICT_EXIT and not conflict_retried:
+            conflict_retried = True
+            try:
+                revision = kata_revision(meta["ref"], meta["project"], kata_bin, runner)
+            except BridgeError:
+                break
+            argv = kata_close.close_argv(meta, merge_sha, revision)
+            continue
+        if (rc == DAEMON_UNAVAILABLE_EXIT and transport_left > 0
+                and (deadline is None or _now() < deadline - RETRY_HEADROOM_S)):
+            transport_left -= 1
+            (sleep or time.sleep)(TRANSPORT_RETRY_S)
+            continue
+        break
+    if rc != 0:
+        # A close whose reply was lost may still have landed, and a replay
+        # can then come back 6 or a mismatch. kata's own word decides.
+        try:
+            if kata_issue(meta["ref"], meta["project"], kata_bin, runner)[1] == "closed":
+                rc = 0
+                note += "; kata shows it closed"
+        except BridgeError:
+            pass
+    detail = ("%s#%s closed with commit %s (rc %d)%s"
+              % (meta["project"], meta["ref"], merge_sha[:8], rc, note))
+    if rc != 0:
+        why = ("kata did not take the close (rc %d%s)"
+               % (rc, ", the daemon was unreachable" if rc == DAEMON_UNAVAILABLE_EXIT else ""))
+        return "failed", detail, why
+    return ("closed" if label_rc == 0 else "failed"), detail, None
 
 
-def landed(env, opener=None, runner=None):
+def report_unrecorded(pr, merge_sha, why, env, runner=None):
+    """Tell the issue the body names that its landing was not recorded.
+
+    The comment goes first and the label only once the comment is there, the
+    rule every bounce follows. `needs-review` is the label the board counts
+    and the morning digest lists — and the one dispatch refuses, so it goes
+    only on an issue that is this landing's: one whose own kata `pr` record
+    (written by repoman-submit) names this pull request. This repository has
+    no review-check binding (jibot-zoom's verified_binding), so that record is
+    the only proof. A body pointed at an unrelated issue gets the comment
+    alone, never a label that would stop its work; the run carries the error
+    annotation. When kata cannot take even the comment, the annotation is all
+    there is; the job is red either way. Returns True when kata has the
+    comment and the label.
+    """
+    meta, err = pr_meta.parse_body(pr.get("body") or "")
+    repo = env.get("GITHUB_REPOSITORY") or ""
+    run_id = env.get("BRIDGE_SELF_RUN_ID") or ""
+    attempt = env.get("BRIDGE_SELF_RUN_ATTEMPT") or "1"
+    if run_id.isdigit():
+        url = "https://github.com/%s/actions/runs/%s" % (repo, run_id)
+        redrive = ("Once the cause is fixed, re-drive it with "
+                   "`gh run rerun %s -R %s --failed`; the close is idempotent."
+                   % (run_id, repo))
+    else:
+        url, redrive = "", "Re-run the kata-bridge push run for this merge."
+    body = ("kata-bridge: %s pull request #%s merged as %s, not recorded: %s. "
+            "The code is on main; this issue is still open. %s"
+            % (repo, pr.get("number"), merge_sha, _safe(why), redrive))
+    if url:
+        body += "\n\n" + url
+    if (err or "ref" not in meta or _base_repo(pr) != repo
+            or not pr_meta.project_declared(meta, env.get("KATA_PROJECTS"))[0]):
+        _annotate(body)
+        return False
+    key = "kata-bridge-unrecorded-%s-%s-%s-%s-%s" % (
+        repo.replace("/", "-"), pr.get("number"), merge_sha, run_id or "0", attempt)
+    rc, _ = kata(["comment", meta["ref"], "--body", body, "--idempotency-key", key],
+                 meta["project"], env["KATA_BIN"], runner)
+    if rc != 0:
+        print("kata-bridge: could not comment on %s#%s (rc %d) — NOT labelling"
+              % (meta["project"], meta["ref"], rc), file=sys.stderr)
+        _annotate(body)
+        return False
+    record, _rwhy = kata_pr_record(meta, env, runner)
+    if not record or record.get("url") != pull_url(pr, repo):
+        print("kata-bridge: %s#%s does not record pull request #%s — commented, "
+              "NOT labelled" % (meta["project"], meta["ref"], pr.get("number")))
+        _annotate(body)
+        return False
+    ok, lwhy = apply_labels(meta["ref"], meta["project"], [UNRECORDED_LABEL], [],
+                            env["KATA_BIN"], runner)
+    if not ok:
+        print("kata-bridge: %s" % lwhy, file=sys.stderr)
+        _annotate(body)
+        return False
+    print("kata-bridge: told %s#%s its landing was not recorded"
+          % (meta["project"], meta["ref"]))
+    return True
+
+
+def _annotate(text):
+    """A GitHub Actions error annotation: shown on the run's summary page.
+    Its message is made safe first, so it can hold no command of its own."""
+    one = _safe(text)
+    for a, b in (("%", "%25"), ("\r", "%0D"), ("\n", "%0A")):
+        one = one.replace(a, b)
+    print("::error title=kata-bridge: landing not recorded::%s" % one)
+
+
+def landed(env, opener=None, runner=None, sleep=None):
+    global _kata_stop
+    start = _now()
+    _kata_stop = start + KATA_STOP_S
+    try:
+        return _landed(env, opener, runner, sleep, start + LANDED_BUDGET_S)
+    finally:
+        _kata_stop = None
+
+
+def _landed(env, opener, runner, sleep, deadline):
     repo, token = env["GITHUB_REPOSITORY"], env["GITHUB_TOKEN"]
     main_branch = env.get("BRIDGE_BASE_BRANCH", "main")
     pulls = merged_pulls(repo, env["BRIDGE_BEFORE"], env["BRIDGE_AFTER"], token,
@@ -208,12 +457,36 @@ def landed(env, opener=None, runner=None):
         print("kata-bridge: this push merged no pull request — nothing to tell kata")
         return 0
     worst = 0
+    caught = (BridgeError, KeyError, ValueError, TypeError, OSError)
     for pr in pulls:
-        status, detail = land_one(pr, repo, main_branch, env["KATA_BIN"], runner,
-                                  projects=env.get("KATA_PROJECTS"))
-        print("kata-bridge: #%d %s: %s" % (pr["number"], status, detail))
+        merge_sha = pr.get("merge_commit_sha") or ""
+        if _now() >= deadline:
+            # Out of time: no more kata calls, only the run's own record.
+            print("kata-bridge: #%s not attempted: out of time" % pr.get("number"))
+            _annotate("%s pull request #%s merged as %s, not recorded: the job ran "
+                      "out of time before reaching it. Re-run this job."
+                      % (repo, pr.get("number"), merge_sha))
+            worst = 1
+            continue
+        # One pull request's failure never stops the next one being told.
+        try:
+            status, detail, unrecorded = land_one(
+                pr, repo, main_branch, env["KATA_BIN"], runner,
+                projects=env.get("KATA_PROJECTS"), sleep=sleep, deadline=deadline)
+        except caught as exc:
+            status, detail = "failed", "pull request #%s: %s" % (pr.get("number"), exc)
+            unrecorded = "the bridge failed: %s" % type(exc).__name__
+        print("kata-bridge: #%s %s: %s" % (pr.get("number"), status, _safe(detail)))
         if status == "failed":
             worst = 1
+        if unrecorded:
+            try:
+                report_unrecorded(pr, merge_sha, unrecorded, env, runner)
+            except caught as exc:
+                print("kata-bridge: could not report #%s: %s"
+                      % (pr.get("number"), _safe(exc)), file=sys.stderr)
+                _annotate("%s pull request #%s merged as %s, not recorded: %s"
+                          % (repo, pr.get("number"), merge_sha, unrecorded))
     return worst
 
 
@@ -446,22 +719,24 @@ def dequeued(env, opener=None, runner=None):
     return 0
 
 
-def main(argv=None, env=None, opener=None, runner=None, fetch=None):
+def main(argv=None, env=None, opener=None, runner=None, fetch=None, sleep=None):
     argv = argv if argv is not None else sys.argv[1:]
     env = dict(env if env is not None else os.environ)
     env.setdefault("KATA_BIN", "/opt/homebrew/bin/kata")
+    # The kata subprocesses inherit os.environ (kata jibot-code#m9c1).
+    os.environ.setdefault("KATA_HTTP_TIMEOUT", KATA_HTTP_TIMEOUT)
     try:
         if runner is None:
             gh.load_kata_token(env.get("MUJIN_KATA_TOKEN", gh.KATA_TOKEN_PATH), os.environ)
         if argv == ["landed"]:
-            return landed(env, opener=opener, runner=runner)
+            return landed(env, opener=opener, runner=runner, sleep=sleep)
         if argv == ["outcome"]:
             return outcome(env, opener=opener, runner=runner, fetch=fetch)
         if argv == ["dequeued"]:
             return dequeued(env, opener=opener, runner=runner)
         raise BridgeError("usage: kata_bridge.py landed|outcome|dequeued")
-    except (BridgeError, KeyError, ValueError) as exc:
-        print("kata-bridge: %s" % exc, file=sys.stderr)
+    except (BridgeError, KeyError, ValueError, OSError) as exc:
+        print("kata-bridge: %s" % _safe(exc), file=sys.stderr)
         return 1
 
 

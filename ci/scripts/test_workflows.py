@@ -370,6 +370,24 @@ class KataBridgeEntryPoints(unittest.TestCase):
             self.text)
         self.assertIn('run: python3 ci/bridge/kata_bridge.py "$BRIDGE_MODE"', self.text)
 
+    def test_the_run_reaches_the_program_so_an_unrecorded_landing_names_it(self):
+        # kata jibot-code#m9c1: the not-recorded comment carries the run URL
+        # and `gh run rerun <id> --failed`. The values are GitHub's own, and
+        # the permissions stay read-only (a re-drive is a human's command).
+        env = re.search(r"^        env:\n((?:^          .*\n|^\s*#.*\n)*)", self.text, re.M)
+        self.assertIsNotNone(env)
+        self.assertRegex(env.group(1), r"(?m)^          BRIDGE_SELF_RUN_ID: \$\{\{ github\.run_id \}\}$")
+        self.assertRegex(env.group(1),
+                         r"(?m)^          BRIDGE_SELF_RUN_ATTEMPT: \$\{\{ github\.run_attempt \}\}$")
+        perms = re.search(r"^permissions:\n((?:  .*\n)*)", self.text, re.M)
+        self.assertEqual(perms.group(1), "  contents: read\n  pull-requests: read\n"
+                         "  actions: read\n")
+
+    def test_the_job_limit_is_above_the_landing_paths_own_clocks(self):
+        # kata_bridge.KATA_STOP_S is 7 min; the runner must not kill the job
+        # before the bridge has said what it left unrecorded.
+        self.assertRegex(self.text, r"(?m)^    timeout-minutes: 10$")
+
     def test_the_repository_declares_its_kata_projects(self):
         # Unset, the bridge touches no kata issue (pr_meta.project_declared),
         # so the binding must reach the step that runs the bridge: a live line
