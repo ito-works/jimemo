@@ -12,7 +12,8 @@
         theme     — optional "light"/"dark" to pin the theme; otherwise
                     the page follows the OS via prefers-color-scheme
         lang      — html lang attribute, defaults to "en"
-        wide      — true widens the content column for grids/dashboards
+        wide      — true widens the content column for grids/dashboards,
+                    and the footer with it so both share a left edge
         chart_lib — vendored Chart.js source (Markup), injected by the
                     renderer ONLY when the manifest declares charts;
                     emitted once below as the page's single library
@@ -44,7 +45,7 @@
 <main class="jm-container{% if wide|default(false) %} jm-container--wide{% endif %}">
 {% block content %}{% endblock %}
 </main>
-<footer class="jm-footer">{% block footer %}{% endblock %}</footer>{% if tooltip_js|default(none) %}
+<footer class="jm-footer{% if wide|default(false) %} jm-footer--wide{% endif %}">{% block footer %}{% endblock %}</footer>{% if tooltip_js|default(none) %}
 <style>
 {{ tooltip_css }}</style>
 <script>

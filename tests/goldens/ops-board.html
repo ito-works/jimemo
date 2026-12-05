@@ -306,6 +306,11 @@ body {
   color: var(--jm-muted);
 }
 
+/* A wide page's footer shares the wide column's left edge. */
+.jm-footer--wide {
+  max-width: var(--jm-content-wide);
+}
+
 .jm-footer:empty {
   display: none;
 }
@@ -576,6 +581,11 @@ body {
     padding: 0;
   }
 
+  .jm-footer {
+    max-width: none;
+    padding-inline: 0;
+  }
+
   h1,
   h2,
   h3,
@@ -750,14 +760,16 @@ body {
 
 /* entity-card — one inventory unit on an ops board: a name, a status
  * badge, tag chips, and dotted label/value rows. `.jm-entity-grid`
- * packs cards into a responsive grid. A variant class colors the
+ * packs cards into equal columns that fill the row (auto-fit collapses
+ * empty tracks, so three cards on a wide board span it edge to edge;
+ * min() keeps one column inside a phone screen). A variant class colors the
  * card's leading edge with a token role (accent/positive/negative) so
  * a scan of the board reads state at a glance; the default edge is the
  * plain border color. */
 
 .jm-entity-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
   gap: var(--jm-space-3);
   margin-block: var(--jm-space-4);
 }
@@ -1157,6 +1169,6 @@ body {
 
 
 </main>
-<footer class="jm-footer">relay-01 · generated 2026-07-05 18:00 UTC · next audit: 2026-08-01</footer>
+<footer class="jm-footer jm-footer--wide">relay-01 · generated 2026-07-05 18:00 UTC · next audit: 2026-08-01</footer>
 </body>
 </html>

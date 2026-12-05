@@ -306,6 +306,11 @@ body {
   color: var(--jm-muted);
 }
 
+/* A wide page's footer shares the wide column's left edge. */
+.jm-footer--wide {
+  max-width: var(--jm-content-wide);
+}
+
 .jm-footer:empty {
   display: none;
 }
@@ -574,6 +579,11 @@ body {
   .jm-container {
     max-width: none;
     padding: 0;
+  }
+
+  .jm-footer {
+    max-width: none;
+    padding-inline: 0;
   }
 
   h1,
