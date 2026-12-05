@@ -2,7 +2,10 @@
     two charts (a trend line and a category
     bar) fed by their own schema-free data slots, a supporting data-table,
     and optional closing notes. Extends the toolkit page skeleton;
-    components used: page-header, chart, data-table.
+    components used: page-header, chart, data-table. The page takes the
+    wide measure (intro and notes keep the reading measure) and the
+    charts sit side by side in a jm-chart-grid on wide screens; the
+    period sits at the right of the subtitle's line there.
 
     The renderer supplies `charts` (one entry per manifest declaration:
     id, type, title, init_js) only because this manifest's `charts`
@@ -13,6 +16,7 @@
     did not emit. -#}
 {% extends "page.html.j2" %}
 {% import "macros.html.j2" as ui %}
+{% set wide = true %}
 
 {% block title %}{{ title }}{% endblock %}
 
@@ -20,7 +24,8 @@
 {{ ui.page_header(title,
      kicker="Dashboard",
      subtitle=subtitle|default(none),
-     meta=([period] if period|default(none) else [])) }}
+     meta=([period] if period|default(none) else []),
+     meta_end=true) }}
 
 {% if intro|default(none) %}
 <div class="jm-prose">
@@ -28,12 +33,14 @@
 </div>
 {% endif %}
 
+<div class="jm-chart-grid">
 {% for c in charts %}
 <section class="jm-chart-block">
   <h2 class="jm-chart-block__title">{{ c.title|default(c.id) }}</h2>
   {{ ui.chart(c.id, c.init_js, data=c.data, title=c.title) }}
 </section>
 {% endfor %}
+</div>
 
 {% for t in table|default([]) %}
 {{ ui.data_table(t.columns, t.rows, caption=t.caption|default(none)) }}

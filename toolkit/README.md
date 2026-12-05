@@ -165,6 +165,13 @@ The masthead: short indigo bar, kicker, serif title, apparatus meta row.
      meta=["Thimphu", "28 June 2026", "30 species"]) }}
 ```
 
+Titles and subtitles wrap balanced, and a spaced em or en dash is bound
+to the word before it with a no-break space, so a line never starts with
+the dash. `meta_end=true` adds `jm-page-header--meta-end` when there is
+both a subtitle and meta: on a screen at least 900px wide the meta row
+sits at the right of the subtitle's line; narrower and in print it stays
+under the subtitle. Without it the markup is unchanged.
+
 ### card-grid
 
 Catalog entries: 4:3 image plate, serif title, badge, apparatus meta.
@@ -193,8 +200,10 @@ Vertical rail with square markers; dates in the apparatus voice.
 ### data-table
 
 A booktable: heavy rule above, hairline rows, no zebra. Columns are
-strings or `{label, key?, num?}`; `num: true` right-aligns with tabular
-figures. Rows are dicts (looked up by `key`, defaulting to the label)
+strings or `{label, key?, num?, total?}`; `num: true` right-aligns with
+tabular figures; `total: true` adds `jm-data-table__cell--total` to the
+column's header and cells, set in the bold weight and the text color.
+Other column keys are ignored. Rows are dicts (looked up by `key`, defaulting to the label)
 or positional lists. Always wrapped in a scroll container.
 
 ```jinja
@@ -317,6 +326,19 @@ it, so the chart's information survives a reader with scripts disabled
 or blocked; the init script unhides the canvas and collapses the table
 once the chart is drawn. `ui.chart(c.id, c.init_js)` without `data`
 still renders only the canvas and script.
+
+The init script also labels values on the canvas, in `--jm-text` at the
+tick-label size: each bar's value above it (below a negative bar; no bar
+labels when more than 12 bars are visible or a value is wider than its
+bar's slot) and each line's last value
+right of its last point, with labels that would overlap pushed apart
+inside the plot. Pie, doughnut and radar charts carry no value labels;
+the legend stays.
+
+Wrap consecutive blocks in `<div class="jm-chart-grid">` to set them
+side by side on a screen at least 900px wide; one chart, or an odd last
+one, spans the row. On a page with `wide` set, chart-block keeps direct
+`.jm-prose` children at the reading measure.
 
 ## Page skeleton
 

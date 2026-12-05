@@ -315,7 +315,7 @@ _RUNTIME_HEAD_JS_7N1F = (
     "t.jimemo={animation:{duration:0}};"
     "ch=new Chart(el,cfg);"
 )
-# The current head adds the chart chrome (jimemo#e2sb). Chart.js 4.5.1
+# The jimemo#e2sb head adds the chart chrome. Chart.js 4.5.1
 # routes tick, scale-title and legend text to Chart.defaults.color and
 # grid and axis lines to Chart.defaults.borderColor; a chart's own
 # top-level options.color reaches only its legend, and its top-level
@@ -337,7 +337,9 @@ _RUNTIME_HEAD_JS_7N1F = (
 # a translucent white; --jm-muted text on it would be lower contrast
 # than the library's #666, so b() sets it from --jm-surface the same
 # way, and a caller's own ticks.backdropColor still wins.
-_THEME_RUNTIME_HEAD_JS = (
+# Frozen like _RUNTIME_HEAD_JS_7N1F: jimemo 0.0.5 emitted this head, and
+# the recognized 0.0.5 shape below is built from it.
+_RUNTIME_HEAD_JS_E2SB = (
     "var P=" + json.dumps(list(DEFAULT_PALETTE), separators=(",", ":")) + ","
     "R=document.documentElement,"
     "O=cfg.data.datasets.map(function(d){return[d.backgroundColor,d.borderColor]}),"
@@ -371,6 +373,102 @@ _THEME_RUNTIME_HEAD_JS = (
     "b(!1);"
     "t.jimemo={animation:{duration:0}};"
     "ch=new Chart(el,cfg);"
+)
+
+
+def _replace_once(text: str, old: str, new: str) -> str:
+    # The current head is derived from the frozen e2sb head by exact
+    # substitutions; each must hit exactly one place or the derivation
+    # silently stops meaning what it says.
+    if text.count(old) != 1:
+        raise AssertionError(f"runtime literal {old!r} occurs {text.count(old)} times")
+    return text.replace(old, new)
+
+
+# Direct value labels (jimemo#rkgb). An inline Chart.js plugin, part of
+# the same literal runtime, draws each bar's value above (below, if
+# negative) the bar and each line series' last value just right of its
+# last point, in --jm-text (X, set by b(); empty token or print -> the
+# library's own text color Z[0]) at Chart.js's default font size, the
+# size its tick labels use. Line-end labels closer than one label height
+# (plus 2px) are pushed apart, with every label's whole height kept
+# inside the plot: a downward pass from half a label height below the
+# plot's top edge spaces them, an upward pass from half a label height
+# above its bottom edge pulls back any pushed too low, and a label whose
+# top would then sit above the plot (more series ending together than
+# the plot has room for) is dropped; a bar chart with more than 12 visible bars
+# draws none, and neither does one where any visible bar's value is
+# wider than that bar's slot (the bar's width / 0.9, Chart.js's default
+# barPercentage), so narrow bars never get overlapping labels -- canvas
+# measureText, not DOM measurement; other chart types draw none. Room for the labels: line
+# charts get right padding for the longest last value (estimated from
+# its character count, 0.65em a character plus 8px, so the runtime needs
+# no DOM text measurement) when the caller set no options.layout of its
+# own; a labelled bar chart's value axis gets 15% headroom above its
+# largest value (below its most negative one) in afterDataLimits, before
+# Chart.js rounds the axis to nice ticks, so a label above the tallest bar
+# stays inside the plot instead of running into the legend. Values are
+# the config's own numbers, drawn with fillText: canvas text, never
+# markup. Contains no "<" (the import-time check below covers it).
+_VALUE_LABELS_JS = (
+    "var y=cfg.type,h=L.font.size,F=\"600 \"+h+\"px \"+L.font.family;"
+    "if(y==\"line\"&&q.layout===void 0){"
+    "var N=0;"
+    "cfg.data.datasets.forEach(function(d){"
+    "N=Math.max(N,String(d.data[d.data.length-1]).length)});"
+    "q.layout={padding:{right:Math.ceil(N*h*.65)+8}}}"
+    "function C(c){var n=0;"
+    "c.data.datasets.forEach(function(d,i){"
+    "if(c.isDatasetVisible(i))n+=d.data.length});"
+    "return n}"
+    "cfg.plugins=(cfg.plugins||[]).concat([{id:\"jimemoValues\","
+    "afterDataLimits:function(c,A){"
+    "var s=A.scale,g;"
+    "if(y!=\"bar\"||s.axis!=\"y\"||C(c)>12)return;"
+    "g=(Math.max(s.max,0)-Math.min(s.min,0))*.15;"
+    "if(s.max>0)s.max+=g;"
+    "if(0>s.min)s.min-=g},"
+    "afterDatasetsDraw:function(c){"
+    "if(y!=\"line\"&&y!=\"bar\"||y==\"bar\"&&C(c)>12)return;"
+    "var x=c.ctx,e=[];"
+    "x.save();x.font=F;x.fillStyle=X;"
+    "if(y==\"bar\"&&c.data.datasets.some(function(d,i){"
+    "return c.isDatasetVisible(i)&&c.getDatasetMeta(i).data.some(function(r,j){"
+    "return x.measureText(String(d.data[j])).width>r.width/.9})}))"
+    "{x.restore();return}"
+    "c.data.datasets.forEach(function(d,i){"
+    "if(!c.isDatasetVisible(i))return;"
+    "var M=c.getDatasetMeta(i).data,j=M.length-1;"
+    "if(y==\"bar\"){"
+    "x.textAlign=\"center\";"
+    "M.forEach(function(r,j){"
+    "var v=d.data[j],w=v>=0;"
+    "x.textBaseline=w?\"bottom\":\"top\";"
+    "x.fillText(String(v),r.x,w?r.y-4:r.y+4)})}"
+    "else if(j>=0)e.push({x:M[j].x,y:M[j].y,t:String(d.data[j])})});"
+    "e.sort(function(r,s){return r.y-s.y});"
+    "var B=c.chartArea,D=h+2,H=h/2,k;"
+    "for(k=0;e.length>k;k++)"
+    "e[k].y=Math.max(e[k].y,k?e[k-1].y+D:B.top+H);"
+    "for(k=e.length-1;k>=0;k--)"
+    "e[k].y=Math.min(e[k].y,k==e.length-1?B.bottom-H:e[k+1].y-D);"
+    "x.textAlign=\"left\";x.textBaseline=\"middle\";"
+    "e.forEach(function(p){"
+    "if(p.y>=B.top+H)x.fillText(p.t,p.x+6,p.y)});"
+    "x.restore()}}]);"
+)
+# The current head: the e2sb head plus the label colour (X, from
+# --jm-text, read in b() so it repaints with the theme and falls back
+# for print like the other chrome) and the value-label plugin, added
+# before construction.
+_THEME_RUNTIME_HEAD_JS = _replace_once(
+    _replace_once(
+        _replace_once(_RUNTIME_HEAD_JS_E2SB, "ch,S;", "ch,S,X;"),
+        "T.backdropColor=g(",
+        "X=g(\"--jm-text\",Z[0]);T.backdropColor=g(",
+    ),
+    "t.jimemo={animation:{duration:0}};",
+    _VALUE_LABELS_JS + "t.jimemo={animation:{duration:0}};",
 )
 _THEME_RUNTIME_TAIL_JS = (
     "matchMedia(\"(prefers-color-scheme: dark)\")"
@@ -451,6 +549,17 @@ _FALLBACK_INIT_JS_PREFIX = (
 )
 _FALLBACK_INIT_JS_RE = _init_js_re(_FALLBACK_INIT_JS_PREFIX)
 
+# The jimemo#e2sb shape: the fallback toggle around the runtime that
+# reads the chart chrome tokens, emitted by jimemo 0.0.5 before the
+# runtime drew value labels (jimemo#rkgb). Recognized, never emitted, so
+# pages it rendered keep passing `jimemo check` / publish / pdf.
+_E2SB_INIT_JS_PREFIX = (
+    "(function(el,cfg){" + _FALLBACK_OPEN_JS + _RUNTIME_HEAD_JS_E2SB
+    + _FALLBACK_CLOSE_JS + _THEME_RUNTIME_TAIL_JS
+    + "})(document.getElementById(\""
+)
+_E2SB_INIT_JS_RE = _init_js_re(_E2SB_INIT_JS_PREFIX)
+
 # The init shape before jimemo#7n1f: the bare construction, no theme
 # runtime. parse_chart_init_js still RECOGNIZES it so a page rendered by
 # an older jimemo keeps passing `jimemo check` / publish / pdf. It was
@@ -491,8 +600,9 @@ def chart_init_js(chart_id: str, config_json: str) -> str:
 
 def parse_chart_init_js(script_body: str) -> Optional[Tuple[str, str]]:
     """``(chart_id, config_json)`` if ``script_body`` has exactly the
-    byte shape chart_init_js emits — or one of the three older shapes kept
-    so older rendered pages still pass: the jimemo#s3e6 shape from before
+    byte shape chart_init_js emits — or one of the four older shapes kept
+    so older rendered pages still pass: the jimemo#e2sb shape from before
+    the runtime drew value labels (jimemo#rkgb), the jimemo#s3e6 shape from before
     the runtime read chart chrome tokens (jimemo#e2sb), the jimemo#7n1f
     theme runtime without the s3e6 fallback toggle, and the pre-7n1f
     ``new Chart(document.getElementById("<id>"), <config_json>);`` —
@@ -500,6 +610,8 @@ def parse_chart_init_js(script_body: str) -> Optional[Tuple[str, str]]:
     the caller (lint) still judges whether the id is declared and the
     config text is the safe-serialized form."""
     match = _INIT_JS_RE.fullmatch(script_body)
+    if match is None:
+        match = _E2SB_INIT_JS_RE.fullmatch(script_body)
     if match is None:
         match = _FALLBACK_INIT_JS_RE.fullmatch(script_body)
     if match is None:

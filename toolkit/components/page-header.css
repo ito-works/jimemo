@@ -63,6 +63,36 @@
   opacity: 0.55;
 }
 
+/* --meta-end: the meta row (a dashboard's period) at the right edge of
+ * the subtitle's line on a screen at least 900px wide. Every other part
+ * of the header, and the accent bar, spans the full width; below 900px
+ * and in print the header stacks as usual. */
+@media screen and (min-width: 900px) {
+  .jm-page-header--meta-end {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: var(--jm-space-6);
+    align-items: baseline;
+  }
+
+  .jm-page-header--meta-end::before,
+  .jm-page-header--meta-end > * {
+    grid-column: 1 / -1;
+  }
+
+  .jm-page-header--meta-end > .jm-page-header__subtitle {
+    grid-column: 1;
+  }
+
+  .jm-page-header--meta-end > .jm-page-header__meta {
+    grid-column: 2;
+    max-width: 22rem;
+    margin-block-start: var(--jm-space-3);
+    justify-content: flex-end;
+    text-align: end;
+  }
+}
+
 @media (max-width: 480px) {
   .jm-page-header__title {
     font-size: var(--jm-text-2xl);

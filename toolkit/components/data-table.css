@@ -59,6 +59,14 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* A total column (column key total: true): header and cells in the
+ * bold weight and the text color, so the sum reads apart from its
+ * parts. */
+.jm-data-table .jm-data-table__cell--total {
+  font-weight: 700;
+  color: var(--jm-text);
+}
+
 @media print {
   .jm-data-table__scroll {
     overflow-x: visible;

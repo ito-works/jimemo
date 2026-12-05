@@ -80,9 +80,13 @@ contract in detail.
     (jimemo#s3e6): its first statement clears the canvas's `hidden`,
     and the statement right after `new Chart` collapses the
     `<details class="jm-chart-data">` table that follows the canvas.
-    Three init shapes are recognized — the current one, the
-    jimemo#7n1f theme runtime without the toggle (0.0.3), and the bare
-    pre-7n1f `new Chart(...)` — so older pages keep passing `check`.
+    The runtime also draws value labels (jimemo#rkgb): an inline
+    Chart.js plugin in the same literal labels bars and line ends.
+    Five init shapes are recognized — the current one, the 0.0.5
+    jimemo#e2sb runtime without value labels, the 0.0.4 jimemo#s3e6
+    shape, the jimemo#7n1f theme runtime without the toggle (0.0.3),
+    and the bare pre-7n1f `new Chart(...)` — so older pages keep
+    passing `check`.
   - `suggest.py` — `score_templates`: deterministic, LLM-free template
     suitability scoring from content signals; backs `suggest` and
     `render auto`.
