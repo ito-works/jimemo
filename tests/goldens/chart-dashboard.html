@@ -654,6 +654,35 @@ body {
   opacity: 0.55;
 }
 
+/* --meta-end: the meta row (a dashboard's period) at the right edge of
+ * the subtitle's line on a screen at least 900px wide. Every other part
+ * of the header, and the accent bar, spans the full width; below 900px
+ * and in print the header stacks as usual. */
+@media screen and (min-width: 900px) {
+  .jm-page-header--meta-end {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: var(--jm-space-6);
+    align-items: baseline;
+  }
+
+  .jm-page-header--meta-end::before,
+  .jm-page-header--meta-end > * {
+    grid-column: 1 / -1;
+  }
+
+  .jm-page-header--meta-end > .jm-page-header__subtitle {
+    grid-column: 1;
+  }
+
+  .jm-page-header--meta-end > .jm-page-header__meta {
+    grid-column: 2;
+    margin-block-start: var(--jm-space-3);
+    justify-content: flex-end;
+    text-align: end;
+  }
+}
+
 @media (max-width: 480px) {
   .jm-page-header__title {
     font-size: var(--jm-text-2xl);
@@ -721,6 +750,46 @@ body {
   white-space: normal;
 }
 
+/* jm-chart-grid — consecutive chart blocks side by side (jimemo#rkgb).
+ * On a screen at least 900px wide the blocks sit in two equal columns;
+ * a single chart, or an odd last one, spans the full row. Narrower
+ * screens and print keep one column. minmax(0, 1fr) lets each track
+ * shrink below the canvas's intrinsic width, so Chart.js's responsive
+ * sizing follows the column instead of pushing the page wider. */
+.jm-chart-grid {
+  margin-block: var(--jm-space-6);
+}
+
+.jm-chart-grid > .jm-chart-block:first-child {
+  margin-block-start: 0;
+}
+
+.jm-chart-grid > .jm-chart-block:last-child {
+  margin-block-end: 0;
+}
+
+@media screen and (min-width: 900px) {
+  .jm-chart-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--jm-space-6);
+  }
+
+  .jm-chart-grid > .jm-chart-block {
+    margin-block: 0;
+  }
+
+  .jm-chart-grid > .jm-chart-block:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+
+/* A chart page that takes the wide measure keeps its prose at the
+ * reading measure: only the charts and tables use the extra width. */
+.jm-container--wide > .jm-prose {
+  max-width: var(--jm-content-max);
+}
+
 /* data-table — a booktable: heavy rule above, hairline rows, no boxes,
  * no zebra. Headers and cells speak in the apparatus voice; numeric
  * columns align right with tabular figures. Wrap in __scroll so wide
@@ -780,6 +849,14 @@ body {
 .jm-data-table__cell--num {
   text-align: end;
   font-variant-numeric: tabular-nums;
+}
+
+/* A total column (column key total: true): header and cells in the
+ * bold weight and the text color, so the sum reads apart from its
+ * parts. */
+.jm-data-table .jm-data-table__cell--total {
+  font-weight: 700;
+  color: var(--jm-text);
 }
 
 @media print {
@@ -883,11 +960,11 @@ body {
 
 </head>
 <body>
-<main class="jm-container">
+<main class="jm-container jm-container--wide">
 
-<header class="jm-page-header">
+<header class="jm-page-header jm-page-header--meta-end">
   <p class="jm-page-header__kicker">Dashboard</p>
-  <h1 class="jm-page-header__title">Growth Metrics — Weekly Chart Snapshot</h1>
+  <h1 class="jm-page-header__title">Growth Metrics — Weekly Chart Snapshot</h1>
   <p class="jm-page-header__subtitle">Signups and revenue mix across every acquisition channel.</p>
   
   <p class="jm-page-header__meta"><span class="jm-page-header__meta-item">25 May – 5 Jul 2026 (6 weeks)</span></p>
@@ -906,6 +983,7 @@ each channel's weekly values so the chart can be checked by hand.</p>
 </div>
 
 
+<div class="jm-chart-grid">
 
 <section class="jm-chart-block">
   <h2 class="jm-chart-block__title">Weekly signups by channel</h2>
@@ -964,7 +1042,7 @@ each channel's weekly values so the chart can be checked by hand.</p>
   </table>
   </div>
 </details>
-<script>(function(el,cfg){if(typeof Chart!="function")return;el.hidden=!1;var P=["#2a78d6","#1baf7a","#eda100","#008300","#4a3aa7","#e34948","#e87ba4","#eb6834"],R=document.documentElement,O=cfg.data.datasets.map(function(d){return[d.backgroundColor,d.borderColor]}),L=Chart.defaults,T=L.scale.ticks,Z=Chart.jimemo=Chart.jimemo||[L.color,L.borderColor,T.backdropColor],ch,S;function a(D,p){var s=p?null:getComputedStyle(R);function k(c){var i=s?P.indexOf(c):-1,v=i==-1?"":s.getPropertyValue("--jm-chart-"+(i+1)).trim();return v||c}function m(v){return Array.isArray(v)?v.map(k):k(v)}D.forEach(function(d,i){d.backgroundColor=m(O[i][0]);if(O[i][1]!==void 0)d.borderColor=m(O[i][1])})}function b(p){var s=p?null:getComputedStyle(R);function g(w,z){return(s?s.getPropertyValue(w).trim():"")||z}L.color=g("--jm-muted",Z[0]);L.borderColor=g("--jm-border",Z[1]);T.backdropColor=g("--jm-surface",Z[2])}function u(p){a(ch.data.datasets,p);b(p);if(S===void 0)delete q.scales;else q.scales=JSON.parse(S);ch.update("jimemo")}a(cfg.data.datasets,!1);var q=cfg.options=cfg.options||{},t=q.transitions=q.transitions||{};S=JSON.stringify(q.scales);b(!1);t.jimemo={animation:{duration:0}};ch=new Chart(el,cfg);var f=el.nextElementSibling;if(f&&f.classList.contains("jm-chart-data"))f.open=!1;matchMedia("(prefers-color-scheme: dark)").addEventListener("change",function(){u(!1)});new MutationObserver(function(){u(!1)}).observe(R,{attributes:!0,attributeFilter:["data-theme"]});addEventListener("beforeprint",function(){u(!0)});addEventListener("afterprint",function(){u(!1)})})(document.getElementById("signups-trend"), {"type":"line","data":{"labels":["25 May","1 Jun","8 Jun","15 Jun","22 Jun","29 Jun"],"datasets":[{"label":"Organic","data":[120,128,135,140,152,168],"backgroundColor":"#2a78d6","borderColor":"#2a78d6"},{"label":"Paid search","data":[95,101,98,110,118,124],"backgroundColor":"#1baf7a","borderColor":"#1baf7a"},{"label":"Referral","data":[40,44,47,50,53,58],"backgroundColor":"#eda100","borderColor":"#eda100"}]},"options":{}});</script>
+<script>(function(el,cfg){if(typeof Chart!="function")return;el.hidden=!1;var P=["#2a78d6","#1baf7a","#eda100","#008300","#4a3aa7","#e34948","#e87ba4","#eb6834"],R=document.documentElement,O=cfg.data.datasets.map(function(d){return[d.backgroundColor,d.borderColor]}),L=Chart.defaults,T=L.scale.ticks,Z=Chart.jimemo=Chart.jimemo||[L.color,L.borderColor,T.backdropColor],ch,S,X;function a(D,p){var s=p?null:getComputedStyle(R);function k(c){var i=s?P.indexOf(c):-1,v=i==-1?"":s.getPropertyValue("--jm-chart-"+(i+1)).trim();return v||c}function m(v){return Array.isArray(v)?v.map(k):k(v)}D.forEach(function(d,i){d.backgroundColor=m(O[i][0]);if(O[i][1]!==void 0)d.borderColor=m(O[i][1])})}function b(p){var s=p?null:getComputedStyle(R);function g(w,z){return(s?s.getPropertyValue(w).trim():"")||z}L.color=g("--jm-muted",Z[0]);L.borderColor=g("--jm-border",Z[1]);X=g("--jm-text",Z[0]);T.backdropColor=g("--jm-surface",Z[2])}function u(p){a(ch.data.datasets,p);b(p);if(S===void 0)delete q.scales;else q.scales=JSON.parse(S);ch.update("jimemo")}a(cfg.data.datasets,!1);var q=cfg.options=cfg.options||{},t=q.transitions=q.transitions||{};S=JSON.stringify(q.scales);b(!1);var y=cfg.type,h=L.font.size,F="600 "+h+"px "+L.font.family;if(y=="line"&&q.layout===void 0){var N=0;cfg.data.datasets.forEach(function(d){N=Math.max(N,String(d.data[d.data.length-1]).length)});q.layout={padding:{right:Math.ceil(N*h*.65)+8}}}function C(c){var n=0;c.data.datasets.forEach(function(d,i){if(c.isDatasetVisible(i))n+=d.data.length});return n}cfg.plugins=(cfg.plugins||[]).concat([{id:"jimemoValues",afterDataLimits:function(c,A){var s=A.scale,g;if(y!="bar"||s.axis!="y"||C(c)>12)return;g=(Math.max(s.max,0)-Math.min(s.min,0))*.15;if(s.max>0)s.max+=g;if(0>s.min)s.min-=g},afterDatasetsDraw:function(c){if(y!="line"&&y!="bar"||y=="bar"&&C(c)>12)return;var x=c.ctx,e=[];x.save();x.font=F;x.fillStyle=X;c.data.datasets.forEach(function(d,i){if(!c.isDatasetVisible(i))return;var M=c.getDatasetMeta(i).data,j=M.length-1;if(y=="bar"){x.textAlign="center";M.forEach(function(r,j){var v=d.data[j],w=v>=0;x.textBaseline=w?"bottom":"top";x.fillText(String(v),r.x,w?r.y-4:r.y+4)})}else if(j>=0)e.push({x:M[j].x,y:M[j].y,t:String(d.data[j])})});e.sort(function(r,s){return r.y-s.y});var B=c.chartArea,D=h+2,k;for(k=1;e.length>k;k++)e[k].y=Math.max(e[k].y,e[k-1].y+D);for(k=e.length-1;k>=0;k--)e[k].y=Math.min(e[k].y,k==e.length-1?B.bottom:e[k+1].y-D);x.textAlign="left";x.textBaseline="middle";e.forEach(function(p){if(p.y>=B.top)x.fillText(p.t,p.x+6,p.y)});x.restore()}}]);t.jimemo={animation:{duration:0}};ch=new Chart(el,cfg);var f=el.nextElementSibling;if(f&&f.classList.contains("jm-chart-data"))f.open=!1;matchMedia("(prefers-color-scheme: dark)").addEventListener("change",function(){u(!1)});new MutationObserver(function(){u(!1)}).observe(R,{attributes:!0,attributeFilter:["data-theme"]});addEventListener("beforeprint",function(){u(!0)});addEventListener("afterprint",function(){u(!1)})})(document.getElementById("signups-trend"), {"type":"line","data":{"labels":["25 May","1 Jun","8 Jun","15 Jun","22 Jun","29 Jun"],"datasets":[{"label":"Organic","data":[120,128,135,140,152,168],"backgroundColor":"#2a78d6","borderColor":"#2a78d6"},{"label":"Paid search","data":[95,101,98,110,118,124],"backgroundColor":"#1baf7a","borderColor":"#1baf7a"},{"label":"Referral","data":[40,44,47,50,53,58],"backgroundColor":"#eda100","borderColor":"#eda100"}]},"options":{}});</script>
 </section>
 
 <section class="jm-chart-block">
@@ -1002,9 +1080,10 @@ each channel's weekly values so the chart can be checked by hand.</p>
   </table>
   </div>
 </details>
-<script>(function(el,cfg){if(typeof Chart!="function")return;el.hidden=!1;var P=["#2a78d6","#1baf7a","#eda100","#008300","#4a3aa7","#e34948","#e87ba4","#eb6834"],R=document.documentElement,O=cfg.data.datasets.map(function(d){return[d.backgroundColor,d.borderColor]}),L=Chart.defaults,T=L.scale.ticks,Z=Chart.jimemo=Chart.jimemo||[L.color,L.borderColor,T.backdropColor],ch,S;function a(D,p){var s=p?null:getComputedStyle(R);function k(c){var i=s?P.indexOf(c):-1,v=i==-1?"":s.getPropertyValue("--jm-chart-"+(i+1)).trim();return v||c}function m(v){return Array.isArray(v)?v.map(k):k(v)}D.forEach(function(d,i){d.backgroundColor=m(O[i][0]);if(O[i][1]!==void 0)d.borderColor=m(O[i][1])})}function b(p){var s=p?null:getComputedStyle(R);function g(w,z){return(s?s.getPropertyValue(w).trim():"")||z}L.color=g("--jm-muted",Z[0]);L.borderColor=g("--jm-border",Z[1]);T.backdropColor=g("--jm-surface",Z[2])}function u(p){a(ch.data.datasets,p);b(p);if(S===void 0)delete q.scales;else q.scales=JSON.parse(S);ch.update("jimemo")}a(cfg.data.datasets,!1);var q=cfg.options=cfg.options||{},t=q.transitions=q.transitions||{};S=JSON.stringify(q.scales);b(!1);t.jimemo={animation:{duration:0}};ch=new Chart(el,cfg);var f=el.nextElementSibling;if(f&&f.classList.contains("jm-chart-data"))f.open=!1;matchMedia("(prefers-color-scheme: dark)").addEventListener("change",function(){u(!1)});new MutationObserver(function(){u(!1)}).observe(R,{attributes:!0,attributeFilter:["data-theme"]});addEventListener("beforeprint",function(){u(!0)});addEventListener("afterprint",function(){u(!1)})})(document.getElementById("revenue-by-tier"), {"type":"bar","data":{"labels":["Starter","Growth","Scale","Enterprise"],"datasets":[{"label":"MRR ($k)","data":[18,34,27,21],"backgroundColor":"#2a78d6","borderColor":"#2a78d6"}]},"options":{}});</script>
+<script>(function(el,cfg){if(typeof Chart!="function")return;el.hidden=!1;var P=["#2a78d6","#1baf7a","#eda100","#008300","#4a3aa7","#e34948","#e87ba4","#eb6834"],R=document.documentElement,O=cfg.data.datasets.map(function(d){return[d.backgroundColor,d.borderColor]}),L=Chart.defaults,T=L.scale.ticks,Z=Chart.jimemo=Chart.jimemo||[L.color,L.borderColor,T.backdropColor],ch,S,X;function a(D,p){var s=p?null:getComputedStyle(R);function k(c){var i=s?P.indexOf(c):-1,v=i==-1?"":s.getPropertyValue("--jm-chart-"+(i+1)).trim();return v||c}function m(v){return Array.isArray(v)?v.map(k):k(v)}D.forEach(function(d,i){d.backgroundColor=m(O[i][0]);if(O[i][1]!==void 0)d.borderColor=m(O[i][1])})}function b(p){var s=p?null:getComputedStyle(R);function g(w,z){return(s?s.getPropertyValue(w).trim():"")||z}L.color=g("--jm-muted",Z[0]);L.borderColor=g("--jm-border",Z[1]);X=g("--jm-text",Z[0]);T.backdropColor=g("--jm-surface",Z[2])}function u(p){a(ch.data.datasets,p);b(p);if(S===void 0)delete q.scales;else q.scales=JSON.parse(S);ch.update("jimemo")}a(cfg.data.datasets,!1);var q=cfg.options=cfg.options||{},t=q.transitions=q.transitions||{};S=JSON.stringify(q.scales);b(!1);var y=cfg.type,h=L.font.size,F="600 "+h+"px "+L.font.family;if(y=="line"&&q.layout===void 0){var N=0;cfg.data.datasets.forEach(function(d){N=Math.max(N,String(d.data[d.data.length-1]).length)});q.layout={padding:{right:Math.ceil(N*h*.65)+8}}}function C(c){var n=0;c.data.datasets.forEach(function(d,i){if(c.isDatasetVisible(i))n+=d.data.length});return n}cfg.plugins=(cfg.plugins||[]).concat([{id:"jimemoValues",afterDataLimits:function(c,A){var s=A.scale,g;if(y!="bar"||s.axis!="y"||C(c)>12)return;g=(Math.max(s.max,0)-Math.min(s.min,0))*.15;if(s.max>0)s.max+=g;if(0>s.min)s.min-=g},afterDatasetsDraw:function(c){if(y!="line"&&y!="bar"||y=="bar"&&C(c)>12)return;var x=c.ctx,e=[];x.save();x.font=F;x.fillStyle=X;c.data.datasets.forEach(function(d,i){if(!c.isDatasetVisible(i))return;var M=c.getDatasetMeta(i).data,j=M.length-1;if(y=="bar"){x.textAlign="center";M.forEach(function(r,j){var v=d.data[j],w=v>=0;x.textBaseline=w?"bottom":"top";x.fillText(String(v),r.x,w?r.y-4:r.y+4)})}else if(j>=0)e.push({x:M[j].x,y:M[j].y,t:String(d.data[j])})});e.sort(function(r,s){return r.y-s.y});var B=c.chartArea,D=h+2,k;for(k=1;e.length>k;k++)e[k].y=Math.max(e[k].y,e[k-1].y+D);for(k=e.length-1;k>=0;k--)e[k].y=Math.min(e[k].y,k==e.length-1?B.bottom:e[k+1].y-D);x.textAlign="left";x.textBaseline="middle";e.forEach(function(p){if(p.y>=B.top)x.fillText(p.t,p.x+6,p.y)});x.restore()}}]);t.jimemo={animation:{duration:0}};ch=new Chart(el,cfg);var f=el.nextElementSibling;if(f&&f.classList.contains("jm-chart-data"))f.open=!1;matchMedia("(prefers-color-scheme: dark)").addEventListener("change",function(){u(!1)});new MutationObserver(function(){u(!1)}).observe(R,{attributes:!0,attributeFilter:["data-theme"]});addEventListener("beforeprint",function(){u(!0)});addEventListener("afterprint",function(){u(!1)})})(document.getElementById("revenue-by-tier"), {"type":"bar","data":{"labels":["Starter","Growth","Scale","Enterprise"],"datasets":[{"label":"MRR ($k)","data":[18,34,27,21],"backgroundColor":"#2a78d6","borderColor":"#2a78d6"}]},"options":{}});</script>
 </section>
 
+</div>
 
 
 <div class="jm-data-table__scroll">
@@ -1016,7 +1095,7 @@ each channel's weekly values so the chart can be checked by hand.</p>
       <th scope="col" class="jm-data-table__cell--num">Organic</th>
       <th scope="col" class="jm-data-table__cell--num">Paid search</th>
       <th scope="col" class="jm-data-table__cell--num">Referral</th>
-      <th scope="col" class="jm-data-table__cell--num">Total</th>
+      <th scope="col" class="jm-data-table__cell--num jm-data-table__cell--total">Total</th>
     </tr>
   </thead>
   <tbody>
@@ -1025,42 +1104,42 @@ each channel's weekly values so the chart can be checked by hand.</p>
       <td class="jm-data-table__cell--num">120</td>
       <td class="jm-data-table__cell--num">95</td>
       <td class="jm-data-table__cell--num">40</td>
-      <td class="jm-data-table__cell--num">255</td>
+      <td class="jm-data-table__cell--num jm-data-table__cell--total">255</td>
     </tr>
     <tr>
       <td>1 Jun</td>
       <td class="jm-data-table__cell--num">128</td>
       <td class="jm-data-table__cell--num">101</td>
       <td class="jm-data-table__cell--num">44</td>
-      <td class="jm-data-table__cell--num">273</td>
+      <td class="jm-data-table__cell--num jm-data-table__cell--total">273</td>
     </tr>
     <tr>
       <td>8 Jun</td>
       <td class="jm-data-table__cell--num">135</td>
       <td class="jm-data-table__cell--num">98</td>
       <td class="jm-data-table__cell--num">47</td>
-      <td class="jm-data-table__cell--num">280</td>
+      <td class="jm-data-table__cell--num jm-data-table__cell--total">280</td>
     </tr>
     <tr>
       <td>15 Jun</td>
       <td class="jm-data-table__cell--num">140</td>
       <td class="jm-data-table__cell--num">110</td>
       <td class="jm-data-table__cell--num">50</td>
-      <td class="jm-data-table__cell--num">300</td>
+      <td class="jm-data-table__cell--num jm-data-table__cell--total">300</td>
     </tr>
     <tr>
       <td>22 Jun</td>
       <td class="jm-data-table__cell--num">152</td>
       <td class="jm-data-table__cell--num">118</td>
       <td class="jm-data-table__cell--num">53</td>
-      <td class="jm-data-table__cell--num">323</td>
+      <td class="jm-data-table__cell--num jm-data-table__cell--total">323</td>
     </tr>
     <tr>
       <td>29 Jun</td>
       <td class="jm-data-table__cell--num">168</td>
       <td class="jm-data-table__cell--num">124</td>
       <td class="jm-data-table__cell--num">58</td>
-      <td class="jm-data-table__cell--num">350</td>
+      <td class="jm-data-table__cell--num jm-data-table__cell--total">350</td>
     </tr>
   </tbody>
 </table>
