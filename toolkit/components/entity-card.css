@@ -1,13 +1,15 @@
 /* entity-card — one inventory unit on an ops board: a name, a status
  * badge, tag chips, and dotted label/value rows. `.jm-entity-grid`
- * packs cards into a responsive grid. A variant class colors the
+ * packs cards into equal columns that fill the row (auto-fit collapses
+ * empty tracks, so three cards on a wide board span it edge to edge;
+ * min() keeps one column inside a phone screen). A variant class colors the
  * card's leading edge with a token role (accent/positive/negative) so
  * a scan of the board reads state at a glance; the default edge is the
  * plain border color. */
 
 .jm-entity-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
   gap: var(--jm-space-3);
   margin-block: var(--jm-space-4);
 }
