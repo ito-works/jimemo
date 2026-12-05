@@ -344,7 +344,8 @@ still renders only the canvas and script.
 
 The init script also labels values on the canvas, in `--jm-text` at the
 tick-label size: each bar's value above it (below a negative bar; no bar
-labels when more than 12 bars are visible) and each line's last value
+labels when more than 12 bars are visible or a value is wider than its
+bar's slot) and each line's last value
 right of its last point, with labels that would overlap pushed apart
 inside the plot. Pie, doughnut and radar charts carry no value labels;
 the legend stays.
