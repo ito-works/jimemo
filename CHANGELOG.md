@@ -27,7 +27,8 @@ prints the version you have; each released version is tagged `vX.Y.Z`.
   right of the subtitle's line on wide screens. Changes from a layout
   review.
 - Charts label their values: each bar carries its value and each line
-  ends in its last value, in the page's text color. Pages rendered by
+  ends in its last value, in the page's text color on screen. Bars too
+  narrow for their numbers, or more than 12 bars, get no labels. Pages rendered by
   0.0.5 still pass `jimemo check`.
 - Tables: a column with `total: true` is set in bold. The chart-dashboard
   sample's Total column uses it.

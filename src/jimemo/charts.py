@@ -391,11 +391,16 @@ def _replace_once(text: str, old: str, new: str) -> str:
 # last point, in --jm-text (X, set by b(); empty token or print -> the
 # library's own text color Z[0]) at Chart.js's default font size, the
 # size its tick labels use. Line-end labels closer than one label height
-# (plus 2px) are pushed apart: a downward pass spaces them, an upward
-# pass from the plot's bottom edge pulls back any pushed below it, and a
-# label that then sits above the plot's top edge (more series ending
-# together than the plot has room for) is dropped; a bar chart with more than 12 visible bars
-# draws none; other chart types draw none. Room for the labels: line
+# (plus 2px) are pushed apart, with every label's whole height kept
+# inside the plot: a downward pass from half a label height below the
+# plot's top edge spaces them, an upward pass from half a label height
+# above its bottom edge pulls back any pushed too low, and a label whose
+# top would then sit above the plot (more series ending together than
+# the plot has room for) is dropped; a bar chart with more than 12 visible bars
+# draws none, and neither does one where any visible bar's value is
+# wider than that bar's slot (the bar's width / 0.9, Chart.js's default
+# barPercentage), so narrow bars never get overlapping labels -- canvas
+# measureText, not DOM measurement; other chart types draw none. Room for the labels: line
 # charts get right padding for the longest last value (estimated from
 # its character count, 0.65em a character plus 8px, so the runtime needs
 # no DOM text measurement) when the caller set no options.layout of its
@@ -427,6 +432,10 @@ _VALUE_LABELS_JS = (
     "if(y!=\"line\"&&y!=\"bar\"||y==\"bar\"&&C(c)>12)return;"
     "var x=c.ctx,e=[];"
     "x.save();x.font=F;x.fillStyle=X;"
+    "if(y==\"bar\"&&c.data.datasets.some(function(d,i){"
+    "return c.isDatasetVisible(i)&&c.getDatasetMeta(i).data.some(function(r,j){"
+    "return x.measureText(String(d.data[j])).width>r.width/.9})}))"
+    "{x.restore();return}"
     "c.data.datasets.forEach(function(d,i){"
     "if(!c.isDatasetVisible(i))return;"
     "var M=c.getDatasetMeta(i).data,j=M.length-1;"
@@ -438,13 +447,14 @@ _VALUE_LABELS_JS = (
     "x.fillText(String(v),r.x,w?r.y-4:r.y+4)})}"
     "else if(j>=0)e.push({x:M[j].x,y:M[j].y,t:String(d.data[j])})});"
     "e.sort(function(r,s){return r.y-s.y});"
-    "var B=c.chartArea,D=h+2,k;"
-    "for(k=1;e.length>k;k++)e[k].y=Math.max(e[k].y,e[k-1].y+D);"
+    "var B=c.chartArea,D=h+2,H=h/2,k;"
+    "for(k=0;e.length>k;k++)"
+    "e[k].y=Math.max(e[k].y,k?e[k-1].y+D:B.top+H);"
     "for(k=e.length-1;k>=0;k--)"
-    "e[k].y=Math.min(e[k].y,k==e.length-1?B.bottom:e[k+1].y-D);"
+    "e[k].y=Math.min(e[k].y,k==e.length-1?B.bottom-H:e[k+1].y-D);"
     "x.textAlign=\"left\";x.textBaseline=\"middle\";"
     "e.forEach(function(p){"
-    "if(p.y>=B.top)x.fillText(p.t,p.x+6,p.y)});"
+    "if(p.y>=B.top+H)x.fillText(p.t,p.x+6,p.y)});"
     "x.restore()}}]);"
 )
 # The current head: the e2sb head plus the label colour (X, from
