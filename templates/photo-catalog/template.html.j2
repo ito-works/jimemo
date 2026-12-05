@@ -10,6 +10,9 @@
     when absent -- a card with only an image and a name is valid. -#}
 {% extends "page.html.j2" %}
 {% import "macros.html.j2" as ui %}
+{#- Wide measure so the plates run three across; the intro keeps the
+    reading measure (jm-card-grid__intro). -#}
+{% set wide = true %}
 
 {% block title %}{{ title }}{% endblock %}
 
@@ -19,10 +22,10 @@
      meta=[(images|length) ~ (" specimen" if images|length == 1 else " specimens")]) }}
 
 {% if intro|default(none) %}
-<div class="jm-prose">{{ intro }}</div>
+<div class="jm-prose jm-card-grid__intro">{{ intro }}</div>
 {% endif %}
 
-<div class="jm-card-grid">
+<div class="jm-card-grid jm-card-grid--columns">
   {%- for item in images %}
   <article class="jm-card-grid__item">
     {% if item.image|default(none) %}
@@ -34,7 +37,7 @@
       <div class="jm-card-grid__text">{{ item.caption }}</div>
       {% endif %}
       {% if item.fields|default(none) %}
-      <div class="jm-prose">{{ item.fields }}</div>
+      <div class="jm-prose jm-card-grid__fields">{{ item.fields }}</div>
       {% endif %}
     </div>
   </article>

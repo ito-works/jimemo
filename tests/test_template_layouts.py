@@ -29,3 +29,14 @@ def test_wide_page_footer_shares_the_wide_column():
 
 def test_reading_page_footer_stays_at_reading_measure():
     assert '<footer class="jm-footer">' in render_sample("briefing")
+
+
+def test_photo_catalog_runs_wide_with_column_grid_and_compact_fields():
+    html = render_sample("photo-catalog")
+    assert "jm-container--wide" in html
+    assert 'class="jm-card-grid jm-card-grid--columns"' in html
+    assert 'class="jm-prose jm-card-grid__fields"' in html
+    assert 'class="jm-prose jm-card-grid__intro"' in html
+    # The header row is hidden from sight by CSS, never removed: screen
+    # readers still get "Attribute" and "Value" as column headers.
+    assert "<th>Attribute</th>" in html
