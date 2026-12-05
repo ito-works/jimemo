@@ -104,7 +104,8 @@ process.stdin.on("end", () => {
     };
     charts.push(this);
   };
-  global.Chart.defaults = Object.assign({scale: {ticks: {backdropColor: LIB_BACKDROP}}}, LIB);
+  global.Chart.defaults = Object.assign({scale: {ticks: {backdropColor: LIB_BACKDROP}},
+                                         font: {size: 12, family: "Helvetica"}}, LIB);
   eval(body);
   const chart = charts[0];
   const colors = ds => ds.map(d => ({bg: d.backgroundColor, border: d.borderColor}));

@@ -46,6 +46,9 @@ FROZEN_003 = (FIXTURES / "chart-init-0.0.3-sales.js").read_text(encoding="utf-8"
 # fallback toggle around the 7n1f runtime) emitted it, before the
 # runtime read chart chrome tokens (jimemo#e2sb).
 FROZEN_004 = (FIXTURES / "chart-init-0.0.4-sales.js").read_text(encoding="utf-8")
+# The same call as jimemo 0.0.5 (main at c08e0eb: the jimemo#e2sb chrome
+# runtime) emitted it, before the runtime drew value labels (jimemo#rkgb).
+FROZEN_005 = (FIXTURES / "chart-init-0.0.5-sales.js").read_text(encoding="utf-8")
 NODE = shutil.which("node")
 
 
@@ -154,6 +157,7 @@ def test_frozen_003_body_differs_from_the_new_body():
 @pytest.mark.parametrize("body", [
     FROZEN_003,
     FROZEN_004,
+    FROZEN_005,
     chart_init_js("sales", '{"type":"bar"}'),
     'new Chart(document.getElementById("sales"), {"type":"bar"});',
 ])
@@ -169,14 +173,42 @@ def test_frozen_003_body_passes_standalone_lint():
 
 def test_current_body_differs_from_both_frozen_generations():
     current = chart_init_js("sales", '{"type":"bar"}')
-    assert current not in (FROZEN_003, FROZEN_004)
+    assert current not in (FROZEN_003, FROZEN_004, FROZEN_005)
 
 
-@pytest.mark.parametrize("frozen", [FROZEN_003, FROZEN_004])
+@pytest.mark.parametrize("frozen", [FROZEN_003, FROZEN_004, FROZEN_005])
 def test_frozen_body_passes_standalone_lint(frozen):
     page = f'<html><body><canvas id="sales"></canvas><script>{frozen}</script></body></html>'
     errors, _ = lint_html(page, {"charts": ["sales"]})
     assert errors == []
+
+
+def test_frozen_005_body_with_an_edited_runtime_is_rejected():
+    edited = FROZEN_005.replace("beforeprint", "load", 1)
+    page = f'<html><body><canvas id="sales"></canvas><script>{edited}</script></body></html>'
+    errors, _ = lint_html(page, {"charts": ["sales"]})
+    assert any("unexpected inline" in e for e in errors)
+
+
+def test_frozen_005_body_with_labels_spliced_in_is_not_a_known_shape():
+    # Each generation is recognized whole: the 0.0.5 runtime with the
+    # value-label plugin moved elsewhere matches neither shape.
+    current = chart_init_js("sales", '{"type":"bar"}')
+    assert "jimemoValues" in current and "jimemoValues" not in FROZEN_005
+    spliced = FROZEN_005.replace("ch=new Chart(el,cfg);",
+                                 "ch=new Chart(el,cfg);x=1;", 1)
+    assert parse_chart_init_js(spliced) is None
+
+
+def test_a_005_rendered_page_still_passes_check(tmp_path):
+    html = _render()
+    frozen_prefix = FROZEN_005[: FROZEN_005.index('sales"), ')]
+    assert _INIT_JS_PREFIX in html
+    html = html.replace(_INIT_JS_PREFIX, frozen_prefix)
+    assert "jimemoValues" not in html
+    out = tmp_path / "old.html"
+    out.write_text(html, encoding="utf-8")
+    assert main(["check", str(out)]) == 0
 
 
 def test_frozen_004_body_with_an_edited_runtime_is_rejected():
@@ -229,6 +261,7 @@ process.stdin.on("end", () => {
   global.Chart = noChart ? undefined
     : function () { if (chartThrows) throw new Error("boom"); this.update = () => {}; };
   if (global.Chart) global.Chart.defaults = {color: "#666", borderColor: "rgba(0,0,0,0.1)",
+    font: {size: 12, family: "Helvetica"},
                                          scale: {ticks: {backdropColor: "rgba(255, 255, 255, 0.75)"}}};
   let threw = false;
   try { eval(body); } catch (e) { threw = true; }

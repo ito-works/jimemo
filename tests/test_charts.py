@@ -299,6 +299,19 @@ def test_theme_runtime_carries_the_baked_palette_and_no_lt():
         assert word not in _INIT_JS_PREFIX
 
 
+def test_runtime_head_is_the_e2sb_head_plus_value_labels():
+    # jimemo#rkgb: the current head is derived from the frozen 0.0.5 head
+    # by three exact substitutions; nothing else differs.
+    from jimemo.charts import _RUNTIME_HEAD_JS_E2SB, _VALUE_LABELS_JS
+    assert _VALUE_LABELS_JS in _THEME_RUNTIME_HEAD_JS
+    assert 'X=g("--jm-text",Z[0]);' in _THEME_RUNTIME_HEAD_JS
+    rebuilt = (_THEME_RUNTIME_HEAD_JS.replace(_VALUE_LABELS_JS, "", 1)
+               .replace('X=g("--jm-text",Z[0]);', "", 1)
+               .replace("ch,S,X;", "ch,S;", 1))
+    assert rebuilt == _RUNTIME_HEAD_JS_E2SB
+    assert "<" not in _VALUE_LABELS_JS
+
+
 def test_pre_7n1f_init_shape_still_recognized():
     # Pages rendered before the theme runtime keep passing jimemo check.
     legacy = 'new Chart(document.getElementById("sales"), {"type":"bar"});'
