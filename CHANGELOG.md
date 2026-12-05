@@ -21,6 +21,18 @@ prints the version you have; each released version is tagged `vX.Y.Z`.
   - research-bible: a hairline and space above each section heading, bold
     labels in the provenance line, and a numbered bibliography in two
     columns from 900px.
+- chart-dashboard: the page uses the wide measure and its two charts sit
+  side by side on screens 900px and wider (stacked on a phone and in
+  print); intro and notes keep the reading width. The period sits at the
+  right of the subtitle's line on wide screens. Changes from a layout
+  review.
+- Charts label their values: each bar carries its value and each line
+  ends in its last value, in the page's text color. Pages rendered by
+  0.0.5 still pass `jimemo check`.
+- Tables: a column with `total: true` is set in bold. The chart-dashboard
+  sample's Total column uses it.
+- Page titles: a spaced dash ("Pipeline — Week 3") now stays at the end
+  of a line instead of starting the next one.
 
 ## 0.0.5 - 2026-11-22
 
