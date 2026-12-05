@@ -25,7 +25,7 @@
 {%- endfor %}
 {% if prov %}
 <div class="jm-prose">
-<p><em>{% for p in prov %}{{ p.label }}: {{ p.value }}{% if not loop.last %} · {% endif %}{% endfor %}</em></p>
+<p class="jm-research-provenance">{% for p in prov %}{% if p.label %}<strong>{{ p.label }}:</strong> {% endif %}{{ p.value }}{% if not loop.last %} · {% endif %}{% endfor %}</p>
 </div>
 {% endif %}
 
