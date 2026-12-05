@@ -10,18 +10,29 @@
     |default() so StrictUndefined environments render cleanly.
 -#}
 
-{#- page-header: kicker, title, subtitle, meta (list of strings) -#}
-{% macro page_header(title, kicker=none, subtitle=none, meta=[]) -%}
-<header class="jm-page-header">
+{#- page-header: kicker, title, subtitle, meta (list of strings).
+    meta_end=true puts the meta row at the right of the subtitle's line
+    on wide screens (jm-page-header--meta-end); it applies only when
+    there is both a subtitle and meta, and without it the markup is
+    unchanged. A spaced em or en dash in the title or subtitle is bound
+    to the word before it with a no-break space, so a balanced wrap
+    never starts a line with the dash. -#}
+{% macro page_header(title, kicker=none, subtitle=none, meta=[], meta_end=false) -%}
+<header class="jm-page-header{% if meta_end and subtitle and meta %} jm-page-header--meta-end{% endif %}">
   {% if kicker %}<p class="jm-page-header__kicker">{{ kicker }}</p>{% endif %}
-  <h1 class="jm-page-header__title">{{ title }}</h1>
-  {% if subtitle %}<p class="jm-page-header__subtitle">{{ subtitle }}</p>{% endif %}
+  <h1 class="jm-page-header__title">{{ nobreak_dash(title) }}</h1>
+  {% if subtitle %}<p class="jm-page-header__subtitle">{{ nobreak_dash(subtitle) }}</p>{% endif %}
   {% if meta %}
   <p class="jm-page-header__meta">
     {%- for item in meta %}<span class="jm-page-header__meta-item">{{ item }}</span>{% endfor -%}
   </p>
   {% endif %}
 </header>
+{%- endmacro %}
+
+{#- nobreak_dash: a no-break space before a spaced em or en dash. -#}
+{% macro nobreak_dash(text) -%}
+{{ text|replace(" \u2014 ", "\u00a0\u2014 ")|replace(" \u2013 ", "\u00a0\u2013 ") }}
 {%- endmacro %}
 
 {#- badge: tone in none|"accent"|"positive"|"negative" -#}
@@ -81,9 +92,10 @@
 {%- endmacro %}
 
 {#- data-table: columns is a list of strings, or dicts
-    {label, key?, num?}; rows is a list of dicts (looked up by key,
-    which defaults to the label) or a list of lists (positional).
-    num: true right-aligns with tabular figures. -#}
+    {label, key?, num?, total?}; rows is a list of dicts (looked up by
+    key, which defaults to the label) or a list of lists (positional).
+    num: true right-aligns with tabular figures; total: true sets the
+    column's header and cells in the bold weight. -#}
 {% macro data_table(columns, rows, caption=none) -%}
 <div class="jm-data-table__scroll">
 <table class="jm-data-table">
@@ -91,8 +103,8 @@
   <thead>
     <tr>
       {%- for col in columns %}
-      {%- set is_num = (col.num|default(false)) if col is mapping else false %}
-      <th scope="col"{% if is_num %} class="jm-data-table__cell--num"{% endif %}>{{ col.label if col is mapping else col }}</th>
+      {%- set cls = cell_class(col) %}
+      <th scope="col"{% if cls %} class="{{ cls }}"{% endif %}>{{ col.label if col is mapping else col }}</th>
       {%- endfor %}
     </tr>
   </thead>
@@ -100,19 +112,29 @@
     {%- for row in rows %}
     <tr>
       {%- for col in columns %}
-      {%- set is_num = (col.num|default(false)) if col is mapping else false %}
+      {%- set cls = cell_class(col) %}
       {%- if row is mapping %}
       {%- set cell = row[col.key|default(col.label) if col is mapping else col] %}
       {%- else %}
       {%- set cell = row[loop.index0] %}
       {%- endif %}
-      <td{% if is_num %} class="jm-data-table__cell--num"{% endif %}>{{ cell }}</td>
+      <td{% if cls %} class="{{ cls }}"{% endif %}>{{ cell }}</td>
       {%- endfor %}
     </tr>
     {%- endfor %}
   </tbody>
 </table>
 </div>
+{%- endmacro %}
+
+{#- cell_class: a data-table column's cell modifiers, "" for none. -#}
+{% macro cell_class(col) -%}
+{%- if col is mapping -%}
+{%- set parts = [] -%}
+{%- if col.num|default(false) %}{% set _ = parts.append("jm-data-table__cell--num") %}{% endif -%}
+{%- if col.total|default(false) %}{% set _ = parts.append("jm-data-table__cell--total") %}{% endif -%}
+{{ parts|join(" ") }}
+{%- endif -%}
 {%- endmacro %}
 
 {#- figure-block: label is the plate number ("Fig. 1");

@@ -30,7 +30,7 @@ table:
       - {label: "Organic", key: "organic", num: true}
       - {label: "Paid search", key: "paid", num: true}
       - {label: "Referral", key: "referral", num: true}
-      - {label: "Total", key: "total", num: true}
+      - {label: "Total", key: "total", num: true, total: true}
     rows:
       - {week: "25 May", organic: "120", paid: "95", referral: "40", total: "255"}
       - {week: "1 Jun", organic: "128", paid: "101", referral: "44", total: "273"}
