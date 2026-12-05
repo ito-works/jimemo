@@ -45,3 +45,23 @@ def test_sparse_data_rows_render(tmp_path):
     # both the table of contents and the section itself.
     assert html.count("Section 2") == 2
     assert html.count("Section 3") == 2
+
+
+def test_provenance_labels_are_bold_and_the_line_is_not_italic():
+    sample = TEMPLATE_DIR / "sample" / "content.md"
+    manifest = load_manifest(TEMPLATE_DIR)
+    content = load_content(sample, manifest)
+    html = render_page(TEMPLATE_DIR, content, base_dir=sample.parent)
+
+    assert "<strong>Sources in corpus:</strong> 394" in html
+    assert "<strong>Refute adversary:</strong> OpenAI family" in html
+    assert "<em>Sources in corpus" not in html
+
+
+def test_provenance_row_without_a_label_prints_only_its_value(tmp_path):
+    content_path = tmp_path / "sparse.yaml"
+    content_path.write_text(SPARSE_CONTENT, encoding="utf-8")
+    manifest = load_manifest(TEMPLATE_DIR)
+    html = render_page(TEMPLATE_DIR, load_content(content_path, manifest), base_dir=tmp_path)
+
+    assert '<p class="jm-research-provenance"><strong>Sources:</strong>  · 12</p>' in html

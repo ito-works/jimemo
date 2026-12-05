@@ -841,12 +841,57 @@ body {
   font-size: var(--jm-text-sm);
 }
 
+/* Each research section, and the bibliography, opens with the prose
+ * h2's hairline and space. The h2 is the first child of its own prose
+ * block, where base.css resets that treatment, so it is restated here. */
+.jm-research-section .jm-prose > h2:first-child,
+.jm-bibliography .jm-prose > h2:first-child {
+  margin-block-start: var(--jm-space-7);
+  padding-block-start: var(--jm-space-5);
+  border-block-start: 1px solid var(--jm-border);
+}
+
+/* The contents block already closes with a rule: the section right
+ * after it does not draw a second one. */
+.jm-toc + .jm-research-section .jm-prose > h2:first-child {
+  margin-block-start: var(--jm-space-6);
+  padding-block-start: 0;
+  border-block-start: 0;
+}
+
 .jm-bibliography .jm-prose {
   font-size: var(--jm-text-sm);
 }
 
-.jm-bibliography .jm-prose li {
-  margin-block: var(--jm-space-1);
+/* The bibliography is a numbered list whether the content wrote it with
+ * "-" or "1.". The indent sits on each entry, not the list, so the
+ * number stays inside its own column when the list runs in two. */
+.jm-bibliography .jm-prose > :is(ul, ol) {
+  list-style-type: decimal;
+  padding-inline-start: 0;
+}
+
+.jm-bibliography .jm-prose > :is(ul, ol) > li {
+  margin-block: 0 var(--jm-space-2);
+  margin-inline-start: 2em;
+  break-inside: avoid;
+}
+
+.jm-bibliography .jm-prose > :is(ul, ol) > li::marker {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (min-width: 900px) {
+  .jm-bibliography .jm-prose > :is(ul, ol) {
+    columns: 2;
+    column-gap: var(--jm-space-6);
+  }
+}
+
+@media print {
+  .jm-bibliography .jm-prose > :is(ul, ol) {
+    columns: 1;
+  }
 }
 
 /* jimemo print-force — verbatim duplicate of base.css's @media print
@@ -939,7 +984,7 @@ body {
 
 
 <div class="jm-prose">
-<p><em>Sources in corpus: 394 · Retrieval slices: 27 · Evidence gate: Passed · Refute adversary: OpenAI family</em></p>
+<p class="jm-research-provenance"><strong>Sources in corpus:</strong> 394 · <strong>Retrieval slices:</strong> 27 · <strong>Evidence gate:</strong> Passed · <strong>Refute adversary:</strong> OpenAI family</p>
 </div>
 
 
