@@ -58,3 +58,43 @@
   vertical-align: top;
   white-space: normal;
 }
+
+/* jm-chart-grid — consecutive chart blocks side by side (jimemo#rkgb).
+ * On a screen at least 900px wide the blocks sit in two equal columns;
+ * a single chart, or an odd last one, spans the full row. Narrower
+ * screens and print keep one column. minmax(0, 1fr) lets each track
+ * shrink below the canvas's intrinsic width, so Chart.js's responsive
+ * sizing follows the column instead of pushing the page wider. */
+.jm-chart-grid {
+  margin-block: var(--jm-space-6);
+}
+
+.jm-chart-grid > .jm-chart-block:first-child {
+  margin-block-start: 0;
+}
+
+.jm-chart-grid > .jm-chart-block:last-child {
+  margin-block-end: 0;
+}
+
+@media screen and (min-width: 900px) {
+  .jm-chart-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--jm-space-6);
+  }
+
+  .jm-chart-grid > .jm-chart-block {
+    margin-block: 0;
+  }
+
+  .jm-chart-grid > .jm-chart-block:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+
+/* A chart page that takes the wide measure keeps its prose at the
+ * reading measure: only the charts and tables use the extra width. */
+.jm-container--wide > .jm-prose {
+  max-width: var(--jm-content-max);
+}
