@@ -40,3 +40,13 @@ def test_photo_catalog_runs_wide_with_column_grid_and_compact_fields():
     # The header row is hidden from sight by CSS, never removed: screen
     # readers still get "Attribute" and "Value" as column headers.
     assert "<th>Attribute</th>" in html
+
+
+def test_timeline_marks_badged_events_and_groups_title_with_badge():
+    html = render_sample("timeline")
+    # The sample badges two of its eight events (2026-06-09, 2026-07-05).
+    assert html.count('class="jm-timeline__item jm-timeline__item--badged"') == 2
+    assert html.count('class="jm-timeline__head"') == 8
+    assert html.count('class="jm-timeline__when"') == 8
+    head = html.split("2026-06-09", 1)[1].split('class="jm-timeline__body"', 1)[0]
+    assert "jm-timeline__badges" in head
