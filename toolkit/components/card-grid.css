@@ -8,6 +8,31 @@
   margin-block: var(--jm-space-6);
 }
 
+/* Fixed column counts for a catalog on the wide measure: one on a
+ * phone, two from 640px, three from 1100px. The base grid above stays
+ * auto-fill for other uses of the card_grid macro. */
+.jm-card-grid--columns {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 640px) {
+  .jm-card-grid--columns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1100px) {
+  .jm-card-grid--columns {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* Intro prose above a wide grid keeps the reading measure: the width a
+ * reading-column page gives its text. */
+.jm-card-grid__intro {
+  max-width: calc(var(--jm-content-max) - 2 * var(--jm-space-5));
+}
+
 .jm-card-grid__item {
   background: var(--jm-surface);
   border: 1px solid var(--jm-border);
@@ -41,6 +66,8 @@
   font-weight: 700;
   line-height: var(--jm-leading-snug);
   letter-spacing: -0.005em;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .jm-card-grid__title a {
@@ -66,4 +93,52 @@
   font-size: var(--jm-text-xs);
   letter-spacing: 0.04em;
   color: var(--jm-muted);
+}
+
+/* A card's fields table (a markdown table in the fields slot) reads as
+ * a compact label-and-value list: no booktable top rule, tight rows,
+ * labels muted. */
+.jm-card-grid__fields {
+  align-self: stretch;
+}
+
+.jm-card-grid__fields .jm-prose__table-scroll {
+  margin-block: var(--jm-space-2) 0;
+}
+
+.jm-card-grid__fields table {
+  margin-block: var(--jm-space-2) 0;
+  border-block-start: 0;
+}
+
+.jm-card-grid__fields td {
+  padding-block: var(--jm-space-1);
+}
+
+.jm-card-grid__fields td:first-child {
+  width: 1%;
+  white-space: nowrap;
+  padding-inline-end: var(--jm-space-4);
+  color: var(--jm-muted);
+}
+
+.jm-card-grid__fields tr:last-child td {
+  border-block-end: 0;
+}
+
+/* Nearly every fields table is "Attribute | Value": its header says
+ * nothing a sighted reader needs, so a table with fewer than three
+ * columns hides the header from sight but keeps it for assistive
+ * technology (visually hidden, never display: none). A table with three
+ * or more columns keeps its visible header. Without :has() support the
+ * header simply stays visible. */
+.jm-card-grid__fields table:not(:has(tr > :nth-child(3))) thead th {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
