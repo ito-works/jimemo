@@ -14,6 +14,12 @@
   margin-block: var(--jm-space-4);
 }
 
+/* A lone card keeps one column's width instead of stretching across
+ * the whole board, where its label and value would sit a page apart. */
+.jm-entity-grid:has(> :only-child) {
+  grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr));
+}
+
 .jm-entity-card {
   background: var(--jm-surface);
   border: 1px solid var(--jm-border);

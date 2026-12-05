@@ -58,6 +58,11 @@
     padding: 0;
   }
 
+  .jm-footer {
+    max-width: none;
+    padding-inline: 0;
+  }
+
   h1,
   h2,
   h3,

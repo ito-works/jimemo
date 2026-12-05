@@ -779,7 +779,6 @@ body {
 }
 
 .jm-card-grid__fields table {
-  margin-block: var(--jm-space-2) 0;
   border-block-start: 0;
 }
 
@@ -787,9 +786,10 @@ body {
   padding-block: var(--jm-space-1);
 }
 
+/* A fixed share for the label column keeps values aligned from card to
+ * card; a long label wraps inside it rather than squeezing the value. */
 .jm-card-grid__fields td:first-child {
-  width: 1%;
-  white-space: nowrap;
+  width: 40%;
   padding-inline-end: var(--jm-space-4);
   color: var(--jm-muted);
 }
@@ -873,6 +873,11 @@ body {
   .jm-container {
     max-width: none;
     padding: 0;
+  }
+
+  .jm-footer {
+    max-width: none;
+    padding-inline: 0;
   }
 
   h1,
