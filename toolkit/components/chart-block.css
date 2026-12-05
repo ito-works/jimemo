@@ -81,7 +81,7 @@
   .jm-chart-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    column-gap: var(--jm-space-6);
+    gap: var(--jm-space-6);
   }
 
   .jm-chart-grid > .jm-chart-block {

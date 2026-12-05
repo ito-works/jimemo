@@ -61,6 +61,8 @@ process.stdin.on("end", () => {
   let saved = 0, restored = 0;
   const ctx = {
     save() { saved += 1; }, restore() { restored += 1; },
+    // 7px a character: 600 12px digits are about that wide.
+    measureText(t) { return {width: String(t).length * 7}; },
     fillText(t, x, y) {
       draws.push({t, x, y, align: this.textAlign, baseline: this.textBaseline,
                   font: this.font, fill: this.fillStyle});
@@ -139,16 +141,24 @@ def test_line_ends_within_a_label_height_are_pushed_apart():
 
 def test_line_ends_at_the_plot_bottom_are_pulled_up_inside_it():
     # All three end on the x axis (bottom 300): the downward pass would
-    # push two below the plot, so the stack is rebuilt upward from it.
+    # push two below the plot, so the stack is rebuilt upward from half a
+    # label height (6px) above it; every label's 12px fits in the plot.
     out = run(LINE, line_points(300, 300, 300), area={"top": 20, "bottom": 300})
-    assert [d["y"] for d in out["draws"]] == [272, 286, 300]
+    ys = [d["y"] for d in out["draws"]]
+    assert ys == [266, 280, 294]
+    assert all(20 <= y - 6 and y + 6 <= 300 for y in ys)
+
+
+def test_a_line_ending_on_the_plot_top_keeps_its_label_inside():
+    out = run(LINE, line_points(20, 200, 300), area={"top": 20, "bottom": 300})
+    assert [d["y"] for d in out["draws"]] == [26, 200, 294]
 
 
 def test_labels_that_cannot_fit_in_the_plot_are_dropped():
-    # A plot from y=20 to y=40 has room for two 14px rows (26, 40): the
-    # third label would sit at y=12, above the plot, and is not drawn.
+    # A plot from y=20 to y=40 holds one 12px label whole (centres 26 to
+    # 34); two need 26px. The stack ends at 34, 20, 6: only 34 is drawn.
     out = run(LINE, line_points(40, 40, 40), area={"top": 20, "bottom": 40})
-    assert [d["y"] for d in out["draws"]] == [26, 40]
+    assert [d["y"] for d in out["draws"]] == [34]
 
 
 def test_line_order_follows_position_not_dataset_order():
@@ -172,8 +182,8 @@ BAR = config("bar", ["Starter", "Growth", "Scale", "Enterprise"],
              [("MRR", [18, 34, 27, -21])])
 
 
-def bar_points(n):
-    return [{"x": 100 * i, "y": 50 + i} for i in range(n)]
+def bar_points(n, width=60):
+    return [{"x": 100 * i, "y": 50 + i, "width": width} for i in range(n)]
 
 
 def test_each_bar_carries_its_value_above_and_negative_below():
@@ -218,6 +228,16 @@ def test_more_than_twelve_bars_draw_no_labels():
     # Hiding one series brings the visible count to 7: labels return.
     out = run(two, [bar_points(7), bar_points(7)], hidden=[1])
     assert len(out["draws"]) == 7
+
+
+def test_bars_too_narrow_for_a_value_draw_no_labels():
+    # "-21" is 21px wide; its slot is width / 0.9. At width 18 the slot
+    # is 20px: no bar is labelled, and the context is restored.
+    out = run(BAR, [bar_points(4, width=18)])
+    assert out["draws"] == []
+    assert out["saved"] == out["restored"] == 1
+    # At width 19 the slot is 21.1px: every value fits.
+    assert len(run(BAR, [bar_points(4, width=19)])["draws"]) == 4
 
 
 def test_twelve_bars_are_still_labelled():
