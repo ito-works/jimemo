@@ -50,23 +50,31 @@
 {%- endmacro %}
 
 {#- timeline: list of {date?, title, body?, image?, image_alt?,
-    badges?} where badges is a list of strings or {label, tone} -#}
+    badges?} where badges is a list of strings or {label, tone}. An event
+    with badges gets jm-timeline__item--badged (accent dot and date) and
+    its badges sit on the title line. -#}
 {% macro timeline(events) -%}
 <ol class="jm-timeline">
   {%- for e in events %}
-  <li class="jm-timeline__item">
-    <span class="jm-timeline__marker" aria-hidden="true"></span>
-    {% if e.date|default(none) %}<p class="jm-timeline__date">{{ e.date }}</p>{% endif %}
-    <h3 class="jm-timeline__title">{{ e.title }}</h3>
-    {% if e.body|default(none) %}<div class="jm-timeline__body">{{ e.body }}</div>{% endif %}
-    {% if e.image|default(none) %}<img class="jm-timeline__media" src="{{ e.image }}" alt="{{ e.image_alt|default('') }}">{% endif %}
-    {% if e.badges|default(none) %}
-    <p class="jm-timeline__badges">
-      {%- for b in e.badges %}
-      {%- if b is mapping %}{{ badge(b.label, tone=b.tone|default(none)) }}{% else %}{{ badge(b) }}{% endif %}
-      {%- endfor %}
-    </p>
-    {% endif %}
+  <li class="jm-timeline__item{% if e.badges|default(none) %} jm-timeline__item--badged{% endif %}">
+    <div class="jm-timeline__when">
+      <span class="jm-timeline__marker" aria-hidden="true"></span>
+      {% if e.date|default(none) %}<p class="jm-timeline__date">{{ e.date }}</p>{% endif %}
+    </div>
+    <div class="jm-timeline__main">
+      <div class="jm-timeline__head">
+        <h3 class="jm-timeline__title">{{ e.title }}</h3>
+        {%- if e.badges|default(none) %}
+        <p class="jm-timeline__badges">
+          {%- for b in e.badges %}
+          {%- if b is mapping %}{{ badge(b.label, tone=b.tone|default(none)) }}{% else %}{{ badge(b) }}{% endif %}
+          {%- endfor %}
+        </p>
+        {%- endif %}
+      </div>
+      {% if e.body|default(none) %}<div class="jm-timeline__body">{{ e.body }}</div>{% endif %}
+      {% if e.image|default(none) %}<img class="jm-timeline__media" src="{{ e.image }}" alt="{{ e.image_alt|default('') }}">{% endif %}
+    </div>
   </li>
   {%- endfor %}
 </ol>

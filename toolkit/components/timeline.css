@@ -1,5 +1,10 @@
-/* timeline — a vertical rail with square markers (catalog registration
- * marks, not bullet dots). Dates speak in the apparatus voice. */
+/* timeline — dated events. On a phone: a vertical rail with square
+ * markers (catalog registration marks, not bullet dots), the date above
+ * the title. From 700px each event is a row: the date in a fixed left
+ * column, the title and body beside it, a hairline between events.
+ * Dates speak in the apparatus voice. An event with a badge
+ * (jm-timeline__item--badged) gets an accent marker and date; its badge
+ * sits at the right end of the title line. */
 
 .jm-timeline {
   list-style: none;
@@ -26,7 +31,12 @@
   width: 9px;
   height: 9px;
   background: var(--jm-bg);
-  border: 2px solid var(--jm-accent);
+  border: 2px solid var(--jm-muted);
+}
+
+.jm-timeline__item--badged .jm-timeline__marker {
+  background: var(--jm-accent);
+  border-color: var(--jm-accent);
 }
 
 .jm-timeline__date {
@@ -39,7 +49,28 @@
   margin-block-end: var(--jm-space-1);
 }
 
+.jm-timeline__item--badged .jm-timeline__date {
+  color: var(--jm-accent);
+}
+
+.jm-timeline__main {
+  min-width: 0;
+}
+
+/* Title and badges share a line; when the title is long the badge
+ * wraps under it rather than pushing past the edge. */
+.jm-timeline__head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--jm-space-1) var(--jm-space-3);
+  min-width: 0;
+}
+
 .jm-timeline__title {
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-family: var(--jm-font-prose);
   font-size: var(--jm-text-md);
   font-weight: 700;
@@ -49,6 +80,7 @@
 .jm-timeline__body {
   margin-block-start: var(--jm-space-2);
   line-height: var(--jm-leading-body);
+  overflow-wrap: anywhere;
 }
 
 .jm-timeline__body > :first-child {
@@ -63,14 +95,65 @@
   margin-block-start: var(--jm-space-3);
   border: 1px solid var(--jm-border);
   border-radius: var(--jm-radius-sm);
-  max-width: 24rem;
+  max-width: min(24rem, 100%);
 }
 
 .jm-timeline__badges {
-  margin-block-start: var(--jm-space-2);
+  margin: 0;
   display: flex;
   flex-wrap: wrap;
   gap: var(--jm-space-2);
+}
+
+@media (min-width: 700px) {
+  .jm-timeline__item {
+    display: grid;
+    grid-template-columns: 7.5rem minmax(0, 1fr);
+    column-gap: var(--jm-space-5);
+    align-items: baseline;
+    padding-inline-start: 0;
+    padding-block: var(--jm-space-4);
+    border-inline-start: 0;
+    border-block-end: 1px solid var(--jm-border);
+  }
+
+  .jm-timeline__item:first-child {
+    padding-block-start: 0;
+  }
+
+  .jm-timeline__item:last-child {
+    padding-block-end: 0;
+    border-block-end: 0;
+  }
+
+  /* Placed explicitly so an undated event keeps its title and body in
+   * the content column. */
+  .jm-timeline__when {
+    grid-column: 1;
+    grid-row: 1;
+    display: flex;
+    align-items: center;
+    gap: var(--jm-space-2);
+  }
+
+  .jm-timeline__main {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .jm-timeline__marker {
+    position: static;
+    flex: none;
+    width: 7px;
+    height: 7px;
+    border-width: 1.5px;
+    border-radius: 50%;
+  }
+
+  .jm-timeline__date {
+    margin: 0;
+    font-variant-numeric: tabular-nums;
+  }
 }
 
 @media print {
