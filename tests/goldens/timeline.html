@@ -822,8 +822,12 @@ body {
     border-radius: 50%;
   }
 
+  /* min-width: 0 lets a long date (a full timestamp) wrap inside its
+   * column instead of running into the title beside it. */
   .jm-timeline__date {
+    min-width: 0;
     margin: 0;
+    overflow-wrap: anywhere;
     font-variant-numeric: tabular-nums;
   }
 }
@@ -926,6 +930,11 @@ body {
   .jm-container {
     max-width: none;
     padding: 0;
+  }
+
+  .jm-footer {
+    max-width: none;
+    padding-inline: 0;
   }
 
   h1,
