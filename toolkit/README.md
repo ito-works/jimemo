@@ -168,6 +168,13 @@ The masthead: short indigo bar, kicker, serif title, apparatus meta row.
 ### card-grid
 
 Catalog entries: 4:3 image plate, serif title, badge, apparatus meta.
+The grid packs cards by `auto-fill` at a 14rem minimum. Classes the
+photo-catalog template emits directly: `jm-card-grid--columns` fixes the
+count at one column, two from 640px and three from 1100px (for a wide
+page); `jm-card-grid__intro` holds prose above the grid to the reading
+measure; `jm-card-grid__fields` wraps a card's markdown table as a
+compact label/value list, and a table there with fewer than three
+columns hides its header row from sight (screen readers keep it).
 
 ```jinja
 {{ ui.card_grid([
@@ -179,8 +186,14 @@ Catalog entries: 4:3 image plate, serif title, badge, apparatus meta.
 
 ### timeline
 
-Vertical rail with square markers; dates in the apparatus voice.
-`badges` entries are strings or `{label, tone}`.
+Dated events. On a phone, a vertical rail with square markers and the
+date above the title; from 700px, a row per event with the date in a
+left column and a hairline between events. `badges` entries are strings
+or `{label, tone}`; they sit at the right end of the title line, and an
+event with badges gets `jm-timeline__item--badged`: an accent marker and
+date (other markers are muted). Each item holds `jm-timeline__when`
+(marker, date) and `jm-timeline__main` (`jm-timeline__head` with title
+and badges, then body and image).
 
 ```jinja
 {{ ui.timeline([
@@ -239,8 +252,9 @@ Items nest via `children`.
 
 Research-document furniture: an evidence-tag legend (definition-list
 grid), background-aside styling for blockquotes inside
-`.jm-research-section`, an unresolved-links warning block, and compact
-bibliography type. The legend has a macro; the rest are classes the
+`.jm-research-section`, a hairline above each section's heading, an
+unresolved-links warning block, and a numbered bibliography that runs in
+two columns from 900px (one in print). The legend has a macro; the rest are classes the
 research-bible template emits directly.
 
 ```jinja
@@ -274,7 +288,8 @@ plain strings.
 
 An inventory grid of cards (the ops-board's machine roster): title,
 optional badge, tag chips, label/value fields, free text. `variant` in
-`accent`/`positive`/`negative` colors the card's leading edge.
+`accent`/`positive`/`negative` colors the card's leading edge. Cards
+fill the row in equal columns (`auto-fit`, 16rem minimum).
 
 ```jinja
 {{ ui.entity_cards([
@@ -330,4 +345,4 @@ still renders only the canvas and script.
 Context: `styles` (the `<style>` tag, injected by the renderer),
 optional `theme` (`"light"`/`"dark"` pins the theme via `data-theme`;
 omit to follow the OS), `lang` (default `en`), `wide` (widens the
-column).
+column, and the footer with it, so both start at the same left edge).

@@ -6,6 +6,22 @@ prints the version you have; each released version is tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- Layout review of four templates. Re-render a page to pick these up;
+  content files need no change.
+  - ops-board: cards fill each row in equal columns. On every wide page
+    the footer now starts at the content's left edge.
+  - photo-catalog: the page uses the wide measure, three cards per row
+    from about 1100px, two from 640px. A card's fields table reads as a
+    compact label/value list; a two-column table's header row is hidden
+    from sight but kept for screen readers.
+  - timeline: from 700px the date sits in a left column beside the title,
+    with a hairline between events. An event with a badge shows its date
+    and marker in the accent colour and its badge on the title line. A
+    personal template that calls `ui.timeline` gets the new markup.
+  - research-bible: a hairline and space above each section heading, bold
+    labels in the provenance line, and a numbered bibliography in two
+    columns from 900px.
+
 ## 0.0.5 - 2026-11-22
 
 - Tooltips: a `title` on an inline element or a markdown image in your
