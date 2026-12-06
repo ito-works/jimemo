@@ -13,8 +13,8 @@
  * templates consume these custom properties and never hard-code values;
  * a theme is a file that overrides them.
  *
- * Palette: unbleached paper and sumi ink, with a dyed-indigo (ai) accent.
- * Dark is the same page after dark — ink-slate ground, paper-toned text.
+ * Palette: a white page and neutral greys, with a dyed-indigo (ai) accent.
+ * Dark is the same page after dark — slate ground, neutral light text.
  *
  * Three blocks below must stay in sync:
  *   1. :root                              — light (default)
@@ -27,13 +27,13 @@
   color-scheme: light;
 
   /* ---- color roles ---- */
-  --jm-bg: #faf9f7;
+  --jm-bg: #ffffff;
   --jm-surface: #ffffff;
-  --jm-text: #262521;
-  --jm-muted: #6b6459;
+  --jm-text: #232427;
+  --jm-muted: #5f6368;
   --jm-accent: #17597a;
   --jm-accent-contrast: #ffffff;
-  --jm-border: #e4e0d8;
+  --jm-border: #dcdee2;
   --jm-positive: #2f6b46;
   --jm-negative: #a63d33;
 
@@ -108,9 +108,9 @@
   --jm-radius-lg: 14px;
 
   /* ---- elevation: whispers, not drops ---- */
-  --jm-shadow-sm: 0 1px 2px rgba(31, 27, 20, 0.05);
-  --jm-shadow-md: 0 1px 2px rgba(31, 27, 20, 0.05),
-    0 6px 18px rgba(31, 27, 20, 0.06);
+  --jm-shadow-sm: 0 1px 2px rgba(24, 26, 31, 0.05);
+  --jm-shadow-md: 0 1px 2px rgba(24, 26, 31, 0.05),
+    0 6px 18px rgba(24, 26, 31, 0.06);
 
   /* ---- layout ---- */
   --jm-content-max: 46rem;  /* reading column, ~70ch of serif */
@@ -124,8 +124,8 @@
 
     --jm-bg: #16181b;
     --jm-surface: #1e2126;
-    --jm-text: #e9e5dc;
-    --jm-muted: #a29b8d;
+    --jm-text: #e6e7ea;
+    --jm-muted: #9ea2a9;
     --jm-accent: #85b8d3;
     --jm-accent-contrast: #0e2431;
     --jm-border: #34383f;
@@ -155,8 +155,8 @@
 
   --jm-bg: #16181b;
   --jm-surface: #1e2126;
-  --jm-text: #e9e5dc;
-  --jm-muted: #a29b8d;
+  --jm-text: #e6e7ea;
+  --jm-muted: #9ea2a9;
   --jm-accent: #85b8d3;
   --jm-accent-contrast: #0e2431;
   --jm-border: #34383f;
@@ -180,13 +180,13 @@
 :root[data-theme="light"] {
   color-scheme: light;
 
-  --jm-bg: #faf9f7;
+  --jm-bg: #ffffff;
   --jm-surface: #ffffff;
-  --jm-text: #262521;
-  --jm-muted: #6b6459;
+  --jm-text: #232427;
+  --jm-muted: #5f6368;
   --jm-accent: #17597a;
   --jm-accent-contrast: #ffffff;
-  --jm-border: #e4e0d8;
+  --jm-border: #dcdee2;
   --jm-positive: #2f6b46;
   --jm-negative: #a63d33;
 
@@ -199,9 +199,9 @@
   --jm-chart-7: #e87ba4;
   --jm-chart-8: #eb6834;
 
-  --jm-shadow-sm: 0 1px 2px rgba(31, 27, 20, 0.05);
-  --jm-shadow-md: 0 1px 2px rgba(31, 27, 20, 0.05),
-    0 6px 18px rgba(31, 27, 20, 0.06);
+  --jm-shadow-sm: 0 1px 2px rgba(24, 26, 31, 0.05);
+  --jm-shadow-md: 0 1px 2px rgba(24, 26, 31, 0.05),
+    0 6px 18px rgba(24, 26, 31, 0.06);
 }
 
 /* jimemo base
@@ -556,11 +556,11 @@ body {
 
     --jm-bg: #ffffff;
     --jm-surface: #ffffff;
-    --jm-text: #1c1a17;
-    --jm-muted: #57524a;
+    --jm-text: #18191c;
+    --jm-muted: #4f5257;
     --jm-accent: #17597a;
     --jm-accent-contrast: #ffffff;
-    --jm-border: #c9c4bb;
+    --jm-border: #c2c4c8;
     --jm-positive: #2f6b46;
     --jm-negative: #a63d33;
 
@@ -988,11 +988,11 @@ body {
 
     --jm-bg: #ffffff;
     --jm-surface: #ffffff;
-    --jm-text: #1c1a17;
-    --jm-muted: #57524a;
+    --jm-text: #18191c;
+    --jm-muted: #4f5257;
     --jm-accent: #17597a;
     --jm-accent-contrast: #ffffff;
-    --jm-border: #c9c4bb;
+    --jm-border: #c2c4c8;
     --jm-positive: #2f6b46;
     --jm-negative: #a63d33;
 

@@ -6,6 +6,28 @@ prints the version you have; each released version is tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- The default page is white with neutral greys, in place of the warm
+  off-white "paper" ground and warm-tinted text. Re-render a page to pick
+  it up; content files need no change.
+  - Light: page `#ffffff`, text `#232427`, secondary text `#5f6368`,
+    hairlines `#dcdee2`. Cards stay white and keep their hairline; the
+    evidence-legend code chips and research-section asides gain one.
+  - Dark: the ground is unchanged; text and secondary text lose their
+    warm cast (`#e6e7ea`, `#9ea2a9`).
+  - Print: the same neutral greys (`#18191c`, `#4f5257`, `#c2c4c8`).
+  - A page rendered with `--theme NAME` is unaffected: the theme sets
+    its own colours. To keep the old light look, save this as
+    `~/.jimemo/themes/paper.css` and render with `--theme paper`:
+
+    ```css
+    @media screen and (prefers-color-scheme: light) {
+      :root { --jm-bg: #faf9f7; --jm-text: #262521; --jm-muted: #6b6459; --jm-border: #e4e0d8; }
+    }
+    ```
+
+    The media query keeps a dark-mode visitor on the dark page and leaves
+    print to jimemo's print palette.
+
 - Layout review of four templates. Re-render a page to pick these up;
   content files need no change.
   - ops-board: cards fill each row in equal columns. On every wide page

@@ -5,11 +5,11 @@ base typography, its components, and their Jinja2 macros. Templates
 import the macros and declare which components they use; the renderer
 inlines only that CSS into the final single-file page.
 
-The aesthetic is an exhibition catalog, not a dashboard: unbleached
-paper and sumi ink, a dyed-indigo accent, serif prose with a tracked
+The aesthetic is an exhibition catalog, not a dashboard: a white page
+and neutral greys, a dyed-indigo accent, serif prose with a tracked
 sans "apparatus" voice for labels, captions, and table headers. Dark
-mode is the same page after dark — ink ground, paper-toned text. Print
-always gets the light palette.
+mode is the same page after dark — slate ground, neutral light text.
+Print always gets the light palette.
 
 ## Files
 
@@ -28,13 +28,13 @@ always gets the light palette.
 
 | Token | Light | Dark | Role |
 |---|---|---|---|
-| `--jm-bg` | `#faf9f7` | `#16181b` | page ground |
-| `--jm-surface` | `#ffffff` | `#1e2126` | tiles, cards, code blocks |
-| `--jm-text` | `#262521` | `#e9e5dc` | ink |
-| `--jm-muted` | `#6b6459` | `#a29b8d` | secondary text, apparatus |
+| `--jm-bg` | `#ffffff` | `#16181b` | page ground |
+| `--jm-surface` | `#ffffff` | `#1e2126` | tiles, cards, code blocks; on the white light page they stand apart by their `--jm-border` hairline |
+| `--jm-text` | `#232427` | `#e6e7ea` | ink |
+| `--jm-muted` | `#5f6368` | `#9ea2a9` | secondary text, apparatus |
 | `--jm-accent` | `#17597a` | `#85b8d3` | dyed indigo (ai): links, markers, kickers |
 | `--jm-accent-contrast` | `#ffffff` | `#0e2431` | text on accent fills |
-| `--jm-border` | `#e4e0d8` | `#34383f` | hairlines |
+| `--jm-border` | `#dcdee2` | `#34383f` | hairlines |
 | `--jm-positive` | `#2f6b46` | `#8ac29c` | moss: gains, good states |
 | `--jm-negative` | `#a63d33` | `#dd9182` | bengara: losses, warnings |
 
@@ -78,7 +78,7 @@ palette, unmodified, validated with `dataviz/scripts/validate_palette.js`
 against both `--jm-bg` and `--jm-surface` (a chart `<canvas>` has no
 background of its own, so it shows whichever surface it sits on):
 
-- **Light** (surface `#ffffff` or `#faf9f7`): lightness band, chroma floor,
+- **Light** (surface `#ffffff`, page `#ffffff`): lightness band, chroma floor,
   and CVD separation all pass (worst adjacent ΔE 24.2). Three slots (aqua,
   yellow, magenta) fall below 3:1 contrast — a documented WARN, not a
   failure, that obligates a relief channel: Chart.js's own legend plus
