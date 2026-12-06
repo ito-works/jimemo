@@ -141,8 +141,83 @@ def test_contrast_at_least_the_old_palette(name, block, old, fg, ground):
     assert new >= was, f"{name} {fg} on {ground}: {new:.4f} < {was:.4f}"
 
 
-def test_old_palette_would_fail_the_white_and_neutral_checks():
-    # Self-check that the assertions above can fail.
-    assert OLD_LIGHT["--jm-bg"] != "#ffffff"
-    r, _, b = _rgb(OLD_LIGHT["--jm-text"])
-    assert r - b > 3
+def _warm_roles(block):
+    return [role for role in NEUTRAL if role in block
+            and _rgb(block[role])[0] - _rgb(block[role])[2] > 3]
+
+
+def test_the_checks_reject_the_old_palette():
+    # Self-check: the same rules, run on the warm palette this replaced,
+    # fail -- so a revert would be caught.
+    assert OLD_LIGHT["--jm-bg"].lower() != "#ffffff"
+    # #faf9f7 sits exactly at the 3-point line; the white check above is
+    # what rejects the old page.
+    assert set(_warm_roles(OLD_LIGHT)) == {"--jm-text", "--jm-muted", "--jm-border"}
+    assert set(_warm_roles(OLD_DARK)) == {"--jm-text", "--jm-muted"}
+    assert set(_warm_roles(OLD_PRINT)) == {"--jm-text", "--jm-muted", "--jm-border"}
+
+
+# ---- a white surface on a white page needs an edge ----
+
+TOOLKIT = ROOT / "toolkit"
+SCREEN_HAIRLINE = "box-shadow: inset 0 0 0 1px var(--jm-border)"
+
+
+def _rules(css):
+    """(media prelude or '', selector, body) for every leaf rule, one
+    level of @media nesting deep -- all the toolkit uses."""
+    css = _strip_comments(css)
+    out = []
+    i = 0
+    while i < len(css):
+        brace = css.find("{", i)
+        if brace < 0:
+            break
+        prelude = css[i:brace].strip()
+        depth, j = 1, brace + 1
+        while depth:
+            depth += {"{": 1, "}": -1}.get(css[j], 0)
+            j += 1
+        inner = css[brace + 1 : j - 1]
+        if prelude.startswith("@media"):
+            out += [(prelude, sel, body) for _, sel, body in _rules(inner)]
+        else:
+            out.append(("", prelude, inner))
+        i = j
+    return out
+
+
+def _all_toolkit_rules():
+    files = [TOOLKIT / "base.css", TOOLKIT / "tooltip.css", *sorted((TOOLKIT / "components").glob("*.css"))]
+    return [(f.name, media, sel, body) for f in files for media, sel, body in _rules(f.read_text(encoding="utf-8"))]
+
+
+def _selectors(sel):
+    return [s.strip() for s in sel.split(",")]
+
+
+def test_every_surface_box_has_an_edge_on_screen():
+    """The page and --jm-surface are both white in light mode, so a box
+    filled with the surface disappears unless it has a border or the
+    screen-only inset hairline."""
+    rules = _all_toolkit_rules()
+    hairlined = {s for _, media, sel, body in rules
+                 if media == "@media screen" and SCREEN_HAIRLINE in body
+                 for s in _selectors(sel)}
+    missing = []
+    for name, media, sel, body in rules:
+        if "print" in media or not re.search(r"background(-color)?\s*:\s*var\(--jm-surface\)", body):
+            continue
+        if re.search(r"(^|[;\s])border(-width)?\s*:", body):
+            continue
+        if all(s in hairlined for s in _selectors(sel)):
+            continue
+        missing.append(f"{name}: {sel}")
+    assert not missing, f"surface boxes with no edge on a white page: {missing}"
+
+
+def test_inset_hairline_is_screen_only():
+    # Print changes only in colour: the hairline must not reach paper.
+    for name, media, sel, body in _all_toolkit_rules():
+        if SCREEN_HAIRLINE in body:
+            assert media == "@media screen", f"{name}: {sel} draws the hairline under {media or 'all media'}"

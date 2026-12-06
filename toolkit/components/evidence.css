@@ -40,7 +40,6 @@
   font-size: var(--jm-text-sm);
   color: var(--jm-accent);
   background: var(--jm-surface);
-  box-shadow: inset 0 0 0 1px var(--jm-border);
   padding: 0.1em 0.4em;
   border-radius: var(--jm-radius-sm);
   white-space: nowrap;
@@ -72,7 +71,6 @@
   margin-block: var(--jm-space-4);
   padding: var(--jm-space-3) var(--jm-space-4);
   background: var(--jm-surface);
-  box-shadow: inset 0 0 0 1px var(--jm-border);
   border-inline-start: 3px solid var(--jm-accent);
   border-radius: var(--jm-radius-sm);
   font-size: var(--jm-text-sm);
@@ -150,5 +148,16 @@
 @media print {
   .jm-bibliography .jm-prose > :is(ul, ol) {
     columns: 1;
+  }
+}
+
+/* On a white page the surface fill of these two boxes no longer stands
+ * apart, and neither has a border. A hairline drawn as an inset shadow
+ * takes no space, so nothing moves. Screen only: print keeps its old
+ * decoration and changes only in colour. */
+@media screen {
+  .jm-evidence-legend__list dt code,
+  .jm-research-section .jm-prose blockquote {
+    box-shadow: inset 0 0 0 1px var(--jm-border);
   }
 }

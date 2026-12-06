@@ -11,12 +11,16 @@ prints the version you have; each released version is tagged `vX.Y.Z`.
   it up; content files need no change.
   - Light: page `#ffffff`, text `#232427`, secondary text `#5f6368`,
     hairlines `#dcdee2`. Cards stay white and keep their hairline; the
-    evidence-legend code chips and research-section asides gain one.
+    evidence-legend code chips and research-section asides gain one on
+    screen, in light and dark mode.
   - Dark: the ground is unchanged; text and secondary text lose their
     warm cast (`#e6e7ea`, `#9ea2a9`).
   - Print: the same neutral greys (`#18191c`, `#4f5257`, `#c2c4c8`).
-  - A page rendered with `--theme NAME` is unaffected: the theme sets
-    its own colours. To keep the old light look, save this as
+  - On screen, a page rendered with an imported theme keeps its look:
+    the theme sets every page colour. A hand-written theme that sets
+    only some colours gets the new greys for the rest, and every page,
+    themed or not, prints in the new greys. To keep the old light look,
+    save this as
     `~/.jimemo/themes/paper.css` and render with `--theme paper`:
 
     ```css
