@@ -410,6 +410,15 @@ def test_canvas_in_a_foreign_parent_keeps_chartjs_defaults():
 
 
 @node_only
+def test_failed_construction_in_a_sized_box_leaves_the_table_open():
+    # The box must be visible before construction (Chart.js measures it),
+    # so a chart that throws leaves an empty box above the open table, as
+    # a bare canvas left an empty canvas; every value stays readable.
+    r = _run(sibling="details", wrap="sized", chartThrows=True)
+    assert r["threw"] and r["detailsOpen"] is True and r["boxHidden"] is False
+
+
+@node_only
 def test_missing_chart_library_keeps_the_sized_box_hidden():
     r = _run(sibling="details", wrap="sized", noChart=True)
     assert r["boxHidden"] is True and r["hidden"] is True and r["detailsOpen"] is True

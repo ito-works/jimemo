@@ -58,3 +58,16 @@ def test_sized_plot_box_is_two_to_one_with_a_floor_and_a_set_width():
     # Without a set width the minimum height widens the box past a phone.
     assert "width: 100%" in box
     assert "position: relative" in rule(CHART_CSS, ".jm-chart-plot")
+
+
+def test_printed_plot_box_follows_the_canvas():
+    # Chart.js keeps the canvas's screen size on paper; a 2:1 box at the
+    # paper's width would be shorter and the canvas would overlap the
+    # block after it.
+    box = rule(media_block(CHART_CSS, "print"), ".jm-chart-plot--sized")
+    assert "aspect-ratio: auto" in box and "min-height: 0" in box
+
+
+def test_phone_chart_data_row_headers_tighten():
+    narrow = media_block(CHART_CSS, "screen and (max-width: 640px)")
+    assert "padding-inline-end: var(--jm-space-2)" in rule(narrow, ".jm-chart-data tbody th")
