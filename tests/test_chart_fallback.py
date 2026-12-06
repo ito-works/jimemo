@@ -49,6 +49,10 @@ FROZEN_004 = (FIXTURES / "chart-init-0.0.4-sales.js").read_text(encoding="utf-8"
 # The same call as jimemo 0.0.5 (main at c08e0eb: the jimemo#e2sb chrome
 # runtime) emitted it, before the runtime drew value labels (jimemo#rkgb).
 FROZEN_005 = (FIXTURES / "chart-init-0.0.5-sales.js").read_text(encoding="utf-8")
+# The same call as main after jimemo#rkgb (f1c2480: the value-label
+# runtime, never in a release) emitted it, before the plot box
+# (jimemo#zxrm).
+FROZEN_RKGB = (FIXTURES / "chart-init-rkgb-sales.js").read_text(encoding="utf-8")
 NODE = shutil.which("node")
 
 
@@ -70,14 +74,32 @@ def _macro(**kwargs):
 def test_sample_chart_blocks_are_static_first():
     html = _render()
     for chart_id in ("signups-trend", "revenue-by-tier"):
+        # Both sample charts are bar or line: the canvas sits in a sized
+        # plot box, hidden with it, and the table follows the box.
         block = re.search(
-            rf'<canvas id="{chart_id}"(.*?)</canvas>\s*(<details.*?</details>)\s*<script>',
+            r'<div class="jm-chart-plot jm-chart-plot--sized" hidden>'
+            rf'<canvas id="{chart_id}"(.*?)</canvas></div>\s*(<details.*?</details>)\s*<script>',
             html, re.S,
         )
         assert block, chart_id
         assert " hidden" in block.group(1)
         assert 'role="img"' in block.group(1)
         assert block.group(2).startswith('<details class="jm-chart-data" open>')
+
+
+@pytest.mark.parametrize("chart_type", ["bar", "line"])
+def test_macro_sizes_bar_and_line_charts(chart_type):
+    out = _macro(chart_id="c1", init_js="X", type=chart_type)
+    assert out == ('<div class="jm-chart-plot jm-chart-plot--sized">'
+                   '<canvas id="c1"></canvas></div>\n<script>X</script>')
+
+
+@pytest.mark.parametrize("chart_type", ["pie", "doughnut", "radar", None])
+def test_macro_leaves_round_and_untyped_charts_bare(chart_type):
+    data = {"labels": ["a"], "series": [{"name": "s", "values": [1]}]}
+    assert "jm-chart-plot" not in _macro(chart_id="c1", init_js="X", type=chart_type)
+    assert "jm-chart-plot" not in _macro(chart_id="c1", init_js="X", data=data,
+                                         type=chart_type)
 
 
 def test_sample_fallback_carries_every_label_series_and_value():
@@ -158,6 +180,7 @@ def test_frozen_003_body_differs_from_the_new_body():
     FROZEN_003,
     FROZEN_004,
     FROZEN_005,
+    FROZEN_RKGB,
     chart_init_js("sales", '{"type":"bar"}'),
     'new Chart(document.getElementById("sales"), {"type":"bar"});',
 ])
@@ -173,10 +196,10 @@ def test_frozen_003_body_passes_standalone_lint():
 
 def test_current_body_differs_from_both_frozen_generations():
     current = chart_init_js("sales", '{"type":"bar"}')
-    assert current not in (FROZEN_003, FROZEN_004, FROZEN_005)
+    assert current not in (FROZEN_003, FROZEN_004, FROZEN_005, FROZEN_RKGB)
 
 
-@pytest.mark.parametrize("frozen", [FROZEN_003, FROZEN_004, FROZEN_005])
+@pytest.mark.parametrize("frozen", [FROZEN_003, FROZEN_004, FROZEN_005, FROZEN_RKGB])
 def test_frozen_body_passes_standalone_lint(frozen):
     page = f'<html><body><canvas id="sales"></canvas><script>{frozen}</script></body></html>'
     errors, _ = lint_html(page, {"charts": ["sales"]})
@@ -188,6 +211,38 @@ def test_frozen_005_body_with_an_edited_runtime_is_rejected():
     page = f'<html><body><canvas id="sales"></canvas><script>{edited}</script></body></html>'
     errors, _ = lint_html(page, {"charts": ["sales"]})
     assert any("unexpected inline" in e for e in errors)
+
+
+def test_frozen_rkgb_body_with_an_edited_runtime_is_rejected():
+    edited = FROZEN_RKGB.replace("beforeprint", "load", 1)
+    page = f'<html><body><canvas id="sales"></canvas><script>{edited}</script></body></html>'
+    errors, _ = lint_html(page, {"charts": ["sales"]})
+    assert any("unexpected inline" in e for e in errors)
+
+
+def test_frozen_rkgb_body_with_the_plot_box_spliced_in_is_not_a_known_shape():
+    # The rkgb toggle with the plot-box check grafted on matches neither
+    # the rkgb shape nor the current one.
+    current = chart_init_js("sales", '{"type":"bar"}')
+    assert "jm-chart-plot" in current and "jm-chart-plot" not in FROZEN_RKGB
+    spliced = FROZEN_RKGB.replace(
+        "el.hidden=!1;", "el.hidden=!1;var w=el.parentNode;", 1)
+    assert parse_chart_init_js(spliced) is None
+
+
+def test_an_rkgb_rendered_page_still_passes_check(tmp_path):
+    # Rebuild what main wrote after jimemo#rkgb: no plot box, the
+    # rkgb init body (frozen prefix + the same id and config bytes).
+    html = _render()
+    html = re.sub(r'<div class="jm-chart-plot[^"]*" hidden>(<canvas[^>]*></canvas>)</div>',
+                  r'\1', html)
+    frozen_prefix = FROZEN_RKGB[: FROZEN_RKGB.index('sales"), ')]
+    assert _INIT_JS_PREFIX in html
+    html = html.replace(_INIT_JS_PREFIX, frozen_prefix)
+    assert "jm-chart-plot" not in html.split("</style>")[-1]
+    out = tmp_path / "old.html"
+    out.write_text(html, encoding="utf-8")
+    assert main(["check", str(out)]) == 0
 
 
 def test_frozen_005_body_with_labels_spliced_in_is_not_a_known_shape():
@@ -229,7 +284,8 @@ def test_a_003_rendered_page_still_passes_check(tmp_path):
     # Rebuild what 0.0.3 wrote for the sample: bare canvases and the
     # 7n1f init body (frozen prefix + the same id and config bytes).
     html = _render()
-    html = re.sub(r'<canvas id="([^"]+)" hidden[^>]*></canvas>\s*<details.*?</details>',
+    html = re.sub(r'(?:<div class="jm-chart-plot[^"]*" hidden>)?'
+                  r'<canvas id="([^"]+)" hidden[^>]*></canvas>(?:</div>)?\s*<details.*?</details>',
                   r'<canvas id="\1"></canvas>', html, flags=re.S)
     frozen_prefix = FROZEN_003[: FROZEN_003.index('sales"), ')]
     html = html.replace(_INIT_JS_PREFIX, frozen_prefix)
@@ -245,11 +301,18 @@ DRIVER = r"""
 let input = "";
 process.stdin.on("data", d => { input += d; });
 process.stdin.on("end", () => {
-  const {body, sibling, chartThrows, mediaThrows, noChart} = JSON.parse(input);
+  const {body, sibling, chartThrows, mediaThrows, noChart, wrap} = JSON.parse(input);
   const details = {classList: {contains: c => c === "jm-chart-data"}, open: true};
   const other = {classList: {contains: () => false}, open: true};
-  const canvas = {hidden: true, nextElementSibling:
-    sibling === "details" ? details : sibling === "other" ? other : null};
+  const next = sibling === "details" ? details : sibling === "other" ? other : null;
+  // wrap: "sized" puts the canvas in a jm-chart-plot--sized box with the
+  // sibling after the box; "foreign" in some other parent element, with
+  // the sibling after the canvas; absent, a canvas with no parent.
+  const box = wrap ? {hidden: true, nextElementSibling: wrap === "sized" ? next : null,
+    classList: {contains: c => wrap === "sized" && (c === "jm-chart-plot" || c === "jm-chart-plot--sized")}} : undefined;
+  const canvas = {hidden: true, parentNode: box,
+    nextElementSibling: wrap === "sized" ? null : next};
+  let mar = "unset";
   global.document = {documentElement: {}, getElementById: () => canvas};
   global.getComputedStyle = () => ({getPropertyValue: () => ""});
   global.matchMedia = () => {
@@ -259,14 +322,20 @@ process.stdin.on("end", () => {
   global.MutationObserver = function () { this.observe = () => {}; };
   global.addEventListener = () => {};
   global.Chart = noChart ? undefined
-    : function () { if (chartThrows) throw new Error("boom"); this.update = () => {}; };
+    : function (el, cfg) {
+      if (chartThrows) throw new Error("boom");
+      if (cfg.options && "maintainAspectRatio" in cfg.options) mar = cfg.options.maintainAspectRatio;
+      this.update = () => {};
+    };
   if (global.Chart) global.Chart.defaults = {color: "#666", borderColor: "rgba(0,0,0,0.1)",
     font: {size: 12, family: "Helvetica"},
                                          scale: {ticks: {backdropColor: "rgba(255, 255, 255, 0.75)"}}};
   let threw = false;
   try { eval(body); } catch (e) { threw = true; }
-  console.log(JSON.stringify({threw, hidden: canvas.hidden,
-    detailsOpen: details.open, otherOpen: other.open}));
+  const out = {threw, hidden: canvas.hidden,
+    detailsOpen: details.open, otherOpen: other.open};
+  if (wrap) Object.assign(out, {boxHidden: box.hidden, mar});
+  console.log(JSON.stringify(out));
 });
 """
 
@@ -321,3 +390,26 @@ def test_missing_chart_library_keeps_the_static_page():
     # runtime stops before unhiding, so no empty canvas appears.
     r = _run(sibling="details", noChart=True)
     assert r == {"threw": False, "hidden": True, "detailsOpen": True, "otherOpen": True}
+
+
+@node_only
+def test_sized_box_is_unhidden_filled_and_its_table_collapsed():
+    r = _run(sibling="details", wrap="sized")
+    assert r == {"threw": False, "hidden": False, "detailsOpen": False,
+                 "otherOpen": True, "boxHidden": False, "mar": False}
+
+
+@node_only
+def test_canvas_in_a_foreign_parent_keeps_chartjs_defaults():
+    # A template that draws its own canvas inside some other element:
+    # that element is not touched, the aspect ratio stays Chart.js's,
+    # and the table after the canvas still collapses.
+    r = _run(sibling="details", wrap="foreign")
+    assert r == {"threw": False, "hidden": False, "detailsOpen": False,
+                 "otherOpen": True, "boxHidden": True, "mar": "unset"}
+
+
+@node_only
+def test_missing_chart_library_keeps_the_sized_box_hidden():
+    r = _run(sibling="details", wrap="sized", noChart=True)
+    assert r["boxHidden"] is True and r["hidden"] is True and r["detailsOpen"] is True

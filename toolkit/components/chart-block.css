@@ -24,6 +24,26 @@
   max-width: 100%;
 }
 
+/* jm-chart-plot — the box a bar or line chart's canvas sits in
+ * (jimemo#zxrm; ui.chart given the chart's type). --sized is 2:1 like
+ * Chart.js's default, but never shorter than 16rem, so on a phone the
+ * plot keeps room under a legend instead of shrinking to half the
+ * screen width. Any column wider than 32rem keeps the exact 2:1 it had.
+ * The init script turns off Chart.js's own aspect ratio for a sized
+ * box, so the canvas fills it. A round chart, or a template that passes
+ * no type, gets no box and Chart.js's default shape. */
+.jm-chart-plot {
+  position: relative;
+}
+
+.jm-chart-plot--sized {
+  aspect-ratio: 2 / 1;
+  min-height: 16rem;
+  /* A set width: left auto, the minimum height passes through the
+   * aspect ratio into a 32rem width, wider than a phone. */
+  width: 100%;
+}
+
 /* The script-free fallback (jimemo#s3e6): an open "Chart data" table
  * that the chart's init script collapses to its summary line once the
  * canvas is drawn. With scripts disabled or blocked it stays open and
