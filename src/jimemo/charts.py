@@ -495,8 +495,38 @@ _THEME_RUNTIME_JS_7N1F = _RUNTIME_HEAD_JS_7N1F + _THEME_RUNTIME_TAIL_JS
 # open. A canvas with no table
 # (a template calling ui.chart without data) has no `hidden` to clear
 # and no such sibling, so both statements are no-ops there.
-_FALLBACK_OPEN_JS = "if(typeof Chart!=\"function\")return;el.hidden=!1;"
+#
+# The plot box (jimemo#zxrm). ui.chart wraps the canvas in
+# <div class="jm-chart-plot">, which carries `hidden` too when the
+# canvas does, so a script-free reader sees no empty box; the opening
+# statement unhides it with the canvas. For a bar or line chart the
+# wrapper also carries jm-chart-plot--sized, which chart-block.css gives
+# a 2:1 shape with a minimum height, and the runtime turns off Chart.js's
+# maintainAspectRatio so the canvas fills that box instead of keeping
+# 2:1 at every width (the only way to make a chart taller on a phone:
+# with the aspect ratio on, Chart.js sets the height from the width
+# whatever CSS the box has). The fallback table then follows the
+# wrapper, not the canvas. A canvas outside such a wrapper (a template
+# that draws its own canvas) keeps Chart.js's defaults and looks for the
+# table right after the canvas, as before.
+_FALLBACK_OPEN_JS = (
+    "if(typeof Chart!=\"function\")return;"
+    "var p=el.parentNode,"
+    "w=p&&p.classList&&p.classList.contains(\"jm-chart-plot\")?p:null;"
+    "el.hidden=!1;"
+    "if(w){w.hidden=!1;"
+    "if(w.classList.contains(\"jm-chart-plot--sized\"))"
+    "(cfg.options=cfg.options||{}).maintainAspectRatio=!1}"
+)
 _FALLBACK_CLOSE_JS = (
+    "var f=(w||el).nextElementSibling;"
+    "if(f&&f.classList.contains(\"jm-chart-data\"))f.open=!1;"
+)
+# The jimemo#s3e6 toggle as every generation from 0.0.4 through
+# jimemo#rkgb emitted it, before the plot box: frozen for the
+# recognized-only shapes below.
+_FALLBACK_OPEN_JS_S3E6 = "if(typeof Chart!=\"function\")return;el.hidden=!1;"
+_FALLBACK_CLOSE_JS_S3E6 = (
     "var f=el.nextElementSibling;"
     "if(f&&f.classList.contains(\"jm-chart-data\"))f.open=!1;"
 )
@@ -543,8 +573,8 @@ _THEME_INIT_JS_RE = _init_js_re(_THEME_INIT_JS_PREFIX)
 # tokens (jimemo#e2sb). Recognized, never emitted, so pages it rendered
 # keep passing `jimemo check` / publish / pdf.
 _FALLBACK_INIT_JS_PREFIX = (
-    "(function(el,cfg){" + _FALLBACK_OPEN_JS + _RUNTIME_HEAD_JS_7N1F
-    + _FALLBACK_CLOSE_JS + _THEME_RUNTIME_TAIL_JS
+    "(function(el,cfg){" + _FALLBACK_OPEN_JS_S3E6 + _RUNTIME_HEAD_JS_7N1F
+    + _FALLBACK_CLOSE_JS_S3E6 + _THEME_RUNTIME_TAIL_JS
     + "})(document.getElementById(\""
 )
 _FALLBACK_INIT_JS_RE = _init_js_re(_FALLBACK_INIT_JS_PREFIX)
@@ -554,11 +584,22 @@ _FALLBACK_INIT_JS_RE = _init_js_re(_FALLBACK_INIT_JS_PREFIX)
 # runtime drew value labels (jimemo#rkgb). Recognized, never emitted, so
 # pages it rendered keep passing `jimemo check` / publish / pdf.
 _E2SB_INIT_JS_PREFIX = (
-    "(function(el,cfg){" + _FALLBACK_OPEN_JS + _RUNTIME_HEAD_JS_E2SB
-    + _FALLBACK_CLOSE_JS + _THEME_RUNTIME_TAIL_JS
+    "(function(el,cfg){" + _FALLBACK_OPEN_JS_S3E6 + _RUNTIME_HEAD_JS_E2SB
+    + _FALLBACK_CLOSE_JS_S3E6 + _THEME_RUNTIME_TAIL_JS
     + "})(document.getElementById(\""
 )
 _E2SB_INIT_JS_RE = _init_js_re(_E2SB_INIT_JS_PREFIX)
+
+# The jimemo#rkgb shape: the value-label runtime with the s3e6 toggle,
+# emitted by main between jimemo#rkgb and jimemo#zxrm (after 0.0.5, never
+# in a release) before the plot box. Recognized, never emitted, so pages
+# rendered then keep passing `jimemo check` / publish / pdf.
+_RKGB_INIT_JS_PREFIX = (
+    "(function(el,cfg){" + _FALLBACK_OPEN_JS_S3E6 + _THEME_RUNTIME_HEAD_JS
+    + _FALLBACK_CLOSE_JS_S3E6 + _THEME_RUNTIME_TAIL_JS
+    + "})(document.getElementById(\""
+)
+_RKGB_INIT_JS_RE = _init_js_re(_RKGB_INIT_JS_PREFIX)
 
 # The init shape before jimemo#7n1f: the bare construction, no theme
 # runtime. parse_chart_init_js still RECOGNIZES it so a page rendered by
@@ -600,8 +641,9 @@ def chart_init_js(chart_id: str, config_json: str) -> str:
 
 def parse_chart_init_js(script_body: str) -> Optional[Tuple[str, str]]:
     """``(chart_id, config_json)`` if ``script_body`` has exactly the
-    byte shape chart_init_js emits — or one of the four older shapes kept
-    so older rendered pages still pass: the jimemo#e2sb shape from before
+    byte shape chart_init_js emits — or one of the five older shapes kept
+    so older rendered pages still pass: the jimemo#rkgb shape from before
+    the plot box (jimemo#zxrm), the jimemo#e2sb shape from before
     the runtime drew value labels (jimemo#rkgb), the jimemo#s3e6 shape from before
     the runtime read chart chrome tokens (jimemo#e2sb), the jimemo#7n1f
     theme runtime without the s3e6 fallback toggle, and the pre-7n1f
@@ -610,6 +652,8 @@ def parse_chart_init_js(script_body: str) -> Optional[Tuple[str, str]]:
     the caller (lint) still judges whether the id is declared and the
     config text is the safe-serialized form."""
     match = _INIT_JS_RE.fullmatch(script_body)
+    if match is None:
+        match = _RKGB_INIT_JS_RE.fullmatch(script_body)
     if match is None:
         match = _E2SB_INIT_JS_RE.fullmatch(script_body)
     if match is None:

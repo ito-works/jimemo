@@ -726,6 +726,26 @@ body {
   max-width: 100%;
 }
 
+/* jm-chart-plot — the box a bar or line chart's canvas sits in
+ * (jimemo#zxrm; ui.chart given the chart's type). --sized is 2:1 like
+ * Chart.js's default, but never shorter than 16rem, so on a phone the
+ * plot keeps room under a legend instead of shrinking to half the
+ * screen width. Any column wider than 32rem keeps the exact 2:1 it had.
+ * The init script turns off Chart.js's own aspect ratio for a sized
+ * box, so the canvas fills it. A round chart, or a template that passes
+ * no type, gets no box and Chart.js's default shape. */
+.jm-chart-plot {
+  position: relative;
+}
+
+.jm-chart-plot--sized {
+  aspect-ratio: 2 / 1;
+  min-height: 16rem;
+  /* A set width: left auto, the minimum height passes through the
+   * aspect ratio into a 32rem width, wider than a phone. */
+  width: 100%;
+}
+
 /* The script-free fallback (jimemo#s3e6): an open "Chart data" table
  * that the chart's init script collapses to its summary line once the
  * canvas is drawn. With scripts disabled or blocked it stays open and
@@ -862,12 +882,46 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+/* A numeric column's header sits over its numbers. Needs the th in the
+ * selector: `.jm-data-table th` above sets every header to start and
+ * outranks the bare modifier class. */
+.jm-data-table th.jm-data-table__cell--num {
+  text-align: end;
+}
+
 /* A total column (column key total: true): header and cells in the
  * bold weight and the text color, so the sum reads apart from its
  * parts. */
 .jm-data-table .jm-data-table__cell--total {
   font-weight: 700;
   color: var(--jm-text);
+}
+
+/* Narrow screens: headers wrap and sit on the rule under the header
+ * row, and cells keep less space between columns, so a four- or
+ * five-column numeric table fits a phone without sideways scrolling.
+ * A table that still cannot fit scrolls inside __scroll. Screen only:
+ * print keeps the wide-screen layout. */
+@media screen and (max-width: 640px) {
+  .jm-data-table th {
+    white-space: normal;
+    vertical-align: bottom;
+  }
+
+  .jm-data-table th,
+  .jm-data-table td {
+    padding-inline: var(--jm-space-2);
+  }
+
+  .jm-data-table th:first-child,
+  .jm-data-table td:first-child {
+    padding-inline-start: 0;
+  }
+
+  .jm-data-table th:last-child,
+  .jm-data-table td:last-child {
+    padding-inline-end: 0;
+  }
 }
 
 @media print {
@@ -1003,7 +1057,7 @@ each channel's weekly values so the chart can be checked by hand.</p>
 
 <section class="jm-chart-block">
   <h2 class="jm-chart-block__title">Weekly signups by channel</h2>
-  <canvas id="signups-trend" hidden role="img" aria-label="Weekly signups by channel"></canvas>
+  <div class="jm-chart-plot jm-chart-plot--sized" hidden><canvas id="signups-trend" hidden role="img" aria-label="Weekly signups by channel"></canvas></div>
 <details class="jm-chart-data" open>
   <summary class="jm-chart-data__summary">Chart data</summary>
   <div class="jm-data-table__scroll">
@@ -1058,12 +1112,12 @@ each channel's weekly values so the chart can be checked by hand.</p>
   </table>
   </div>
 </details>
-<script>(function(el,cfg){if(typeof Chart!="function")return;el.hidden=!1;var P=["#2a78d6","#1baf7a","#eda100","#008300","#4a3aa7","#e34948","#e87ba4","#eb6834"],R=document.documentElement,O=cfg.data.datasets.map(function(d){return[d.backgroundColor,d.borderColor]}),L=Chart.defaults,T=L.scale.ticks,Z=Chart.jimemo=Chart.jimemo||[L.color,L.borderColor,T.backdropColor],ch,S,X;function a(D,p){var s=p?null:getComputedStyle(R);function k(c){var i=s?P.indexOf(c):-1,v=i==-1?"":s.getPropertyValue("--jm-chart-"+(i+1)).trim();return v||c}function m(v){return Array.isArray(v)?v.map(k):k(v)}D.forEach(function(d,i){d.backgroundColor=m(O[i][0]);if(O[i][1]!==void 0)d.borderColor=m(O[i][1])})}function b(p){var s=p?null:getComputedStyle(R);function g(w,z){return(s?s.getPropertyValue(w).trim():"")||z}L.color=g("--jm-muted",Z[0]);L.borderColor=g("--jm-border",Z[1]);X=g("--jm-text",Z[0]);T.backdropColor=g("--jm-surface",Z[2])}function u(p){a(ch.data.datasets,p);b(p);if(S===void 0)delete q.scales;else q.scales=JSON.parse(S);ch.update("jimemo")}a(cfg.data.datasets,!1);var q=cfg.options=cfg.options||{},t=q.transitions=q.transitions||{};S=JSON.stringify(q.scales);b(!1);var y=cfg.type,h=L.font.size,F="600 "+h+"px "+L.font.family;if(y=="line"&&q.layout===void 0){var N=0;cfg.data.datasets.forEach(function(d){N=Math.max(N,String(d.data[d.data.length-1]).length)});q.layout={padding:{right:Math.ceil(N*h*.65)+8}}}function C(c){var n=0;c.data.datasets.forEach(function(d,i){if(c.isDatasetVisible(i))n+=d.data.length});return n}cfg.plugins=(cfg.plugins||[]).concat([{id:"jimemoValues",afterDataLimits:function(c,A){var s=A.scale,g;if(y!="bar"||s.axis!="y"||C(c)>12)return;g=(Math.max(s.max,0)-Math.min(s.min,0))*.15;if(s.max>0)s.max+=g;if(0>s.min)s.min-=g},afterDatasetsDraw:function(c){if(y!="line"&&y!="bar"||y=="bar"&&C(c)>12)return;var x=c.ctx,e=[];x.save();x.font=F;x.fillStyle=X;if(y=="bar"&&c.data.datasets.some(function(d,i){return c.isDatasetVisible(i)&&c.getDatasetMeta(i).data.some(function(r,j){return x.measureText(String(d.data[j])).width>r.width/.9})})){x.restore();return}c.data.datasets.forEach(function(d,i){if(!c.isDatasetVisible(i))return;var M=c.getDatasetMeta(i).data,j=M.length-1;if(y=="bar"){x.textAlign="center";M.forEach(function(r,j){var v=d.data[j],w=v>=0;x.textBaseline=w?"bottom":"top";x.fillText(String(v),r.x,w?r.y-4:r.y+4)})}else if(j>=0)e.push({x:M[j].x,y:M[j].y,t:String(d.data[j])})});e.sort(function(r,s){return r.y-s.y});var B=c.chartArea,D=h+2,H=h/2,k;for(k=0;e.length>k;k++)e[k].y=Math.max(e[k].y,k?e[k-1].y+D:B.top+H);for(k=e.length-1;k>=0;k--)e[k].y=Math.min(e[k].y,k==e.length-1?B.bottom-H:e[k+1].y-D);x.textAlign="left";x.textBaseline="middle";e.forEach(function(p){if(p.y>=B.top+H)x.fillText(p.t,p.x+6,p.y)});x.restore()}}]);t.jimemo={animation:{duration:0}};ch=new Chart(el,cfg);var f=el.nextElementSibling;if(f&&f.classList.contains("jm-chart-data"))f.open=!1;matchMedia("(prefers-color-scheme: dark)").addEventListener("change",function(){u(!1)});new MutationObserver(function(){u(!1)}).observe(R,{attributes:!0,attributeFilter:["data-theme"]});addEventListener("beforeprint",function(){u(!0)});addEventListener("afterprint",function(){u(!1)})})(document.getElementById("signups-trend"), {"type":"line","data":{"labels":["25 May","1 Jun","8 Jun","15 Jun","22 Jun","29 Jun"],"datasets":[{"label":"Organic","data":[120,128,135,140,152,168],"backgroundColor":"#2a78d6","borderColor":"#2a78d6"},{"label":"Paid search","data":[95,101,98,110,118,124],"backgroundColor":"#1baf7a","borderColor":"#1baf7a"},{"label":"Referral","data":[40,44,47,50,53,58],"backgroundColor":"#eda100","borderColor":"#eda100"}]},"options":{}});</script>
+<script>(function(el,cfg){if(typeof Chart!="function")return;var p=el.parentNode,w=p&&p.classList&&p.classList.contains("jm-chart-plot")?p:null;el.hidden=!1;if(w){w.hidden=!1;if(w.classList.contains("jm-chart-plot--sized"))(cfg.options=cfg.options||{}).maintainAspectRatio=!1}var P=["#2a78d6","#1baf7a","#eda100","#008300","#4a3aa7","#e34948","#e87ba4","#eb6834"],R=document.documentElement,O=cfg.data.datasets.map(function(d){return[d.backgroundColor,d.borderColor]}),L=Chart.defaults,T=L.scale.ticks,Z=Chart.jimemo=Chart.jimemo||[L.color,L.borderColor,T.backdropColor],ch,S,X;function a(D,p){var s=p?null:getComputedStyle(R);function k(c){var i=s?P.indexOf(c):-1,v=i==-1?"":s.getPropertyValue("--jm-chart-"+(i+1)).trim();return v||c}function m(v){return Array.isArray(v)?v.map(k):k(v)}D.forEach(function(d,i){d.backgroundColor=m(O[i][0]);if(O[i][1]!==void 0)d.borderColor=m(O[i][1])})}function b(p){var s=p?null:getComputedStyle(R);function g(w,z){return(s?s.getPropertyValue(w).trim():"")||z}L.color=g("--jm-muted",Z[0]);L.borderColor=g("--jm-border",Z[1]);X=g("--jm-text",Z[0]);T.backdropColor=g("--jm-surface",Z[2])}function u(p){a(ch.data.datasets,p);b(p);if(S===void 0)delete q.scales;else q.scales=JSON.parse(S);ch.update("jimemo")}a(cfg.data.datasets,!1);var q=cfg.options=cfg.options||{},t=q.transitions=q.transitions||{};S=JSON.stringify(q.scales);b(!1);var y=cfg.type,h=L.font.size,F="600 "+h+"px "+L.font.family;if(y=="line"&&q.layout===void 0){var N=0;cfg.data.datasets.forEach(function(d){N=Math.max(N,String(d.data[d.data.length-1]).length)});q.layout={padding:{right:Math.ceil(N*h*.65)+8}}}function C(c){var n=0;c.data.datasets.forEach(function(d,i){if(c.isDatasetVisible(i))n+=d.data.length});return n}cfg.plugins=(cfg.plugins||[]).concat([{id:"jimemoValues",afterDataLimits:function(c,A){var s=A.scale,g;if(y!="bar"||s.axis!="y"||C(c)>12)return;g=(Math.max(s.max,0)-Math.min(s.min,0))*.15;if(s.max>0)s.max+=g;if(0>s.min)s.min-=g},afterDatasetsDraw:function(c){if(y!="line"&&y!="bar"||y=="bar"&&C(c)>12)return;var x=c.ctx,e=[];x.save();x.font=F;x.fillStyle=X;if(y=="bar"&&c.data.datasets.some(function(d,i){return c.isDatasetVisible(i)&&c.getDatasetMeta(i).data.some(function(r,j){return x.measureText(String(d.data[j])).width>r.width/.9})})){x.restore();return}c.data.datasets.forEach(function(d,i){if(!c.isDatasetVisible(i))return;var M=c.getDatasetMeta(i).data,j=M.length-1;if(y=="bar"){x.textAlign="center";M.forEach(function(r,j){var v=d.data[j],w=v>=0;x.textBaseline=w?"bottom":"top";x.fillText(String(v),r.x,w?r.y-4:r.y+4)})}else if(j>=0)e.push({x:M[j].x,y:M[j].y,t:String(d.data[j])})});e.sort(function(r,s){return r.y-s.y});var B=c.chartArea,D=h+2,H=h/2,k;for(k=0;e.length>k;k++)e[k].y=Math.max(e[k].y,k?e[k-1].y+D:B.top+H);for(k=e.length-1;k>=0;k--)e[k].y=Math.min(e[k].y,k==e.length-1?B.bottom-H:e[k+1].y-D);x.textAlign="left";x.textBaseline="middle";e.forEach(function(p){if(p.y>=B.top+H)x.fillText(p.t,p.x+6,p.y)});x.restore()}}]);t.jimemo={animation:{duration:0}};ch=new Chart(el,cfg);var f=(w||el).nextElementSibling;if(f&&f.classList.contains("jm-chart-data"))f.open=!1;matchMedia("(prefers-color-scheme: dark)").addEventListener("change",function(){u(!1)});new MutationObserver(function(){u(!1)}).observe(R,{attributes:!0,attributeFilter:["data-theme"]});addEventListener("beforeprint",function(){u(!0)});addEventListener("afterprint",function(){u(!1)})})(document.getElementById("signups-trend"), {"type":"line","data":{"labels":["25 May","1 Jun","8 Jun","15 Jun","22 Jun","29 Jun"],"datasets":[{"label":"Organic","data":[120,128,135,140,152,168],"backgroundColor":"#2a78d6","borderColor":"#2a78d6"},{"label":"Paid search","data":[95,101,98,110,118,124],"backgroundColor":"#1baf7a","borderColor":"#1baf7a"},{"label":"Referral","data":[40,44,47,50,53,58],"backgroundColor":"#eda100","borderColor":"#eda100"}]},"options":{}});</script>
 </section>
 
 <section class="jm-chart-block">
   <h2 class="jm-chart-block__title">Monthly recurring revenue by plan tier</h2>
-  <canvas id="revenue-by-tier" hidden role="img" aria-label="Monthly recurring revenue by plan tier"></canvas>
+  <div class="jm-chart-plot jm-chart-plot--sized" hidden><canvas id="revenue-by-tier" hidden role="img" aria-label="Monthly recurring revenue by plan tier"></canvas></div>
 <details class="jm-chart-data" open>
   <summary class="jm-chart-data__summary">Chart data</summary>
   <div class="jm-data-table__scroll">
@@ -1096,7 +1150,7 @@ each channel's weekly values so the chart can be checked by hand.</p>
   </table>
   </div>
 </details>
-<script>(function(el,cfg){if(typeof Chart!="function")return;el.hidden=!1;var P=["#2a78d6","#1baf7a","#eda100","#008300","#4a3aa7","#e34948","#e87ba4","#eb6834"],R=document.documentElement,O=cfg.data.datasets.map(function(d){return[d.backgroundColor,d.borderColor]}),L=Chart.defaults,T=L.scale.ticks,Z=Chart.jimemo=Chart.jimemo||[L.color,L.borderColor,T.backdropColor],ch,S,X;function a(D,p){var s=p?null:getComputedStyle(R);function k(c){var i=s?P.indexOf(c):-1,v=i==-1?"":s.getPropertyValue("--jm-chart-"+(i+1)).trim();return v||c}function m(v){return Array.isArray(v)?v.map(k):k(v)}D.forEach(function(d,i){d.backgroundColor=m(O[i][0]);if(O[i][1]!==void 0)d.borderColor=m(O[i][1])})}function b(p){var s=p?null:getComputedStyle(R);function g(w,z){return(s?s.getPropertyValue(w).trim():"")||z}L.color=g("--jm-muted",Z[0]);L.borderColor=g("--jm-border",Z[1]);X=g("--jm-text",Z[0]);T.backdropColor=g("--jm-surface",Z[2])}function u(p){a(ch.data.datasets,p);b(p);if(S===void 0)delete q.scales;else q.scales=JSON.parse(S);ch.update("jimemo")}a(cfg.data.datasets,!1);var q=cfg.options=cfg.options||{},t=q.transitions=q.transitions||{};S=JSON.stringify(q.scales);b(!1);var y=cfg.type,h=L.font.size,F="600 "+h+"px "+L.font.family;if(y=="line"&&q.layout===void 0){var N=0;cfg.data.datasets.forEach(function(d){N=Math.max(N,String(d.data[d.data.length-1]).length)});q.layout={padding:{right:Math.ceil(N*h*.65)+8}}}function C(c){var n=0;c.data.datasets.forEach(function(d,i){if(c.isDatasetVisible(i))n+=d.data.length});return n}cfg.plugins=(cfg.plugins||[]).concat([{id:"jimemoValues",afterDataLimits:function(c,A){var s=A.scale,g;if(y!="bar"||s.axis!="y"||C(c)>12)return;g=(Math.max(s.max,0)-Math.min(s.min,0))*.15;if(s.max>0)s.max+=g;if(0>s.min)s.min-=g},afterDatasetsDraw:function(c){if(y!="line"&&y!="bar"||y=="bar"&&C(c)>12)return;var x=c.ctx,e=[];x.save();x.font=F;x.fillStyle=X;if(y=="bar"&&c.data.datasets.some(function(d,i){return c.isDatasetVisible(i)&&c.getDatasetMeta(i).data.some(function(r,j){return x.measureText(String(d.data[j])).width>r.width/.9})})){x.restore();return}c.data.datasets.forEach(function(d,i){if(!c.isDatasetVisible(i))return;var M=c.getDatasetMeta(i).data,j=M.length-1;if(y=="bar"){x.textAlign="center";M.forEach(function(r,j){var v=d.data[j],w=v>=0;x.textBaseline=w?"bottom":"top";x.fillText(String(v),r.x,w?r.y-4:r.y+4)})}else if(j>=0)e.push({x:M[j].x,y:M[j].y,t:String(d.data[j])})});e.sort(function(r,s){return r.y-s.y});var B=c.chartArea,D=h+2,H=h/2,k;for(k=0;e.length>k;k++)e[k].y=Math.max(e[k].y,k?e[k-1].y+D:B.top+H);for(k=e.length-1;k>=0;k--)e[k].y=Math.min(e[k].y,k==e.length-1?B.bottom-H:e[k+1].y-D);x.textAlign="left";x.textBaseline="middle";e.forEach(function(p){if(p.y>=B.top+H)x.fillText(p.t,p.x+6,p.y)});x.restore()}}]);t.jimemo={animation:{duration:0}};ch=new Chart(el,cfg);var f=el.nextElementSibling;if(f&&f.classList.contains("jm-chart-data"))f.open=!1;matchMedia("(prefers-color-scheme: dark)").addEventListener("change",function(){u(!1)});new MutationObserver(function(){u(!1)}).observe(R,{attributes:!0,attributeFilter:["data-theme"]});addEventListener("beforeprint",function(){u(!0)});addEventListener("afterprint",function(){u(!1)})})(document.getElementById("revenue-by-tier"), {"type":"bar","data":{"labels":["Starter","Growth","Scale","Enterprise"],"datasets":[{"label":"MRR ($k)","data":[18,34,27,21],"backgroundColor":"#2a78d6","borderColor":"#2a78d6"}]},"options":{}});</script>
+<script>(function(el,cfg){if(typeof Chart!="function")return;var p=el.parentNode,w=p&&p.classList&&p.classList.contains("jm-chart-plot")?p:null;el.hidden=!1;if(w){w.hidden=!1;if(w.classList.contains("jm-chart-plot--sized"))(cfg.options=cfg.options||{}).maintainAspectRatio=!1}var P=["#2a78d6","#1baf7a","#eda100","#008300","#4a3aa7","#e34948","#e87ba4","#eb6834"],R=document.documentElement,O=cfg.data.datasets.map(function(d){return[d.backgroundColor,d.borderColor]}),L=Chart.defaults,T=L.scale.ticks,Z=Chart.jimemo=Chart.jimemo||[L.color,L.borderColor,T.backdropColor],ch,S,X;function a(D,p){var s=p?null:getComputedStyle(R);function k(c){var i=s?P.indexOf(c):-1,v=i==-1?"":s.getPropertyValue("--jm-chart-"+(i+1)).trim();return v||c}function m(v){return Array.isArray(v)?v.map(k):k(v)}D.forEach(function(d,i){d.backgroundColor=m(O[i][0]);if(O[i][1]!==void 0)d.borderColor=m(O[i][1])})}function b(p){var s=p?null:getComputedStyle(R);function g(w,z){return(s?s.getPropertyValue(w).trim():"")||z}L.color=g("--jm-muted",Z[0]);L.borderColor=g("--jm-border",Z[1]);X=g("--jm-text",Z[0]);T.backdropColor=g("--jm-surface",Z[2])}function u(p){a(ch.data.datasets,p);b(p);if(S===void 0)delete q.scales;else q.scales=JSON.parse(S);ch.update("jimemo")}a(cfg.data.datasets,!1);var q=cfg.options=cfg.options||{},t=q.transitions=q.transitions||{};S=JSON.stringify(q.scales);b(!1);var y=cfg.type,h=L.font.size,F="600 "+h+"px "+L.font.family;if(y=="line"&&q.layout===void 0){var N=0;cfg.data.datasets.forEach(function(d){N=Math.max(N,String(d.data[d.data.length-1]).length)});q.layout={padding:{right:Math.ceil(N*h*.65)+8}}}function C(c){var n=0;c.data.datasets.forEach(function(d,i){if(c.isDatasetVisible(i))n+=d.data.length});return n}cfg.plugins=(cfg.plugins||[]).concat([{id:"jimemoValues",afterDataLimits:function(c,A){var s=A.scale,g;if(y!="bar"||s.axis!="y"||C(c)>12)return;g=(Math.max(s.max,0)-Math.min(s.min,0))*.15;if(s.max>0)s.max+=g;if(0>s.min)s.min-=g},afterDatasetsDraw:function(c){if(y!="line"&&y!="bar"||y=="bar"&&C(c)>12)return;var x=c.ctx,e=[];x.save();x.font=F;x.fillStyle=X;if(y=="bar"&&c.data.datasets.some(function(d,i){return c.isDatasetVisible(i)&&c.getDatasetMeta(i).data.some(function(r,j){return x.measureText(String(d.data[j])).width>r.width/.9})})){x.restore();return}c.data.datasets.forEach(function(d,i){if(!c.isDatasetVisible(i))return;var M=c.getDatasetMeta(i).data,j=M.length-1;if(y=="bar"){x.textAlign="center";M.forEach(function(r,j){var v=d.data[j],w=v>=0;x.textBaseline=w?"bottom":"top";x.fillText(String(v),r.x,w?r.y-4:r.y+4)})}else if(j>=0)e.push({x:M[j].x,y:M[j].y,t:String(d.data[j])})});e.sort(function(r,s){return r.y-s.y});var B=c.chartArea,D=h+2,H=h/2,k;for(k=0;e.length>k;k++)e[k].y=Math.max(e[k].y,k?e[k-1].y+D:B.top+H);for(k=e.length-1;k>=0;k--)e[k].y=Math.min(e[k].y,k==e.length-1?B.bottom-H:e[k+1].y-D);x.textAlign="left";x.textBaseline="middle";e.forEach(function(p){if(p.y>=B.top+H)x.fillText(p.t,p.x+6,p.y)});x.restore()}}]);t.jimemo={animation:{duration:0}};ch=new Chart(el,cfg);var f=(w||el).nextElementSibling;if(f&&f.classList.contains("jm-chart-data"))f.open=!1;matchMedia("(prefers-color-scheme: dark)").addEventListener("change",function(){u(!1)});new MutationObserver(function(){u(!1)}).observe(R,{attributes:!0,attributeFilter:["data-theme"]});addEventListener("beforeprint",function(){u(!0)});addEventListener("afterprint",function(){u(!1)})})(document.getElementById("revenue-by-tier"), {"type":"bar","data":{"labels":["Starter","Growth","Scale","Enterprise"],"datasets":[{"label":"MRR ($k)","data":[18,34,27,21],"backgroundColor":"#2a78d6","borderColor":"#2a78d6"}]},"options":{}});</script>
 </section>
 
 </div>

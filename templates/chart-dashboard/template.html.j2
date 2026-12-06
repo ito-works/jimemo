@@ -37,7 +37,7 @@
 {% for c in charts %}
 <section class="jm-chart-block">
   <h2 class="jm-chart-block__title">{{ c.title|default(c.id) }}</h2>
-  {{ ui.chart(c.id, c.init_js, data=c.data, title=c.title) }}
+  {{ ui.chart(c.id, c.init_js, data=c.data, title=c.title, type=c.type) }}
 </section>
 {% endfor %}
 </div>

@@ -32,6 +32,15 @@ prints the version you have; each released version is tagged `vX.Y.Z`.
   0.0.5 still pass `jimemo check`.
 - Tables: a column with `total: true` is set in bold. The chart-dashboard
   sample's Total column uses it.
+- Tables: a numeric column's header now sits over its numbers (it was
+  set left). On a phone, headers wrap and columns sit closer, so the
+  data-dashboard and chart-dashboard tables fit a 390px screen without
+  sideways scrolling.
+- Charts: a bar or line chart is at least 16rem (256px) tall, so on a
+  phone the plot keeps room under its legend; on wider screens it keeps
+  its 2:1 shape. A personal template gets this by passing `type=c.type`
+  to `ui.chart`. Pages rendered by main since the value labels still
+  pass `jimemo check`.
 - Page titles: a spaced dash ("Pipeline — Week 3") now stays at the end
   of a line instead of starting the next one.
 

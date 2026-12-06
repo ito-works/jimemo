@@ -213,11 +213,15 @@ and badges, then body and image).
 ### data-table
 
 A booktable: heavy rule above, hairline rows, no zebra. Columns are
-strings or `{label, key?, num?, total?}`; `num: true` right-aligns with
-tabular figures; `total: true` adds `jm-data-table__cell--total` to the
+strings or `{label, key?, num?, total?}`; `num: true` right-aligns the
+column, header included, with tabular figures; `total: true` adds `jm-data-table__cell--total` to the
 column's header and cells, set in the bold weight and the text color.
 Other column keys are ignored. Rows are dicts (looked up by `key`, defaulting to the label)
-or positional lists. Always wrapped in a scroll container.
+or positional lists. Always wrapped in a scroll container. On a screen
+640px wide or narrower, headers wrap and sit on the rule under the
+header row and cells keep less space between columns, so a four- or
+five-column numeric table fits a phone; a table that still cannot fit
+scrolls inside its container. Print keeps the wide layout.
 
 ```jinja
 {{ ui.data_table(
@@ -330,12 +334,22 @@ the manifest must declare the chart so the renderer injects Chart.js).
 ```jinja
 <section class="jm-chart-block">
   <h2 class="jm-chart-block__title">{{ c.title }}</h2>
-  {{ ui.chart(c.id, c.init_js, data=c.data, title=c.title) }}
+  {{ ui.chart(c.id, c.init_js, data=c.data, title=c.title, type=c.type) }}
 </section>
 ```
 
+Pass `type=c.type` and a bar or line chart's canvas sits in a
+`<div class="jm-chart-plot jm-chart-plot--sized">` box: 2:1, but never
+shorter than 16rem, so on a phone the plot keeps room under its legend
+(any column wider than 32rem keeps exactly 2:1). The init script turns
+off Chart.js's own aspect ratio for that box, so the canvas fills it.
+Without `type`, and for pie, doughnut and radar charts, the canvas is
+bare and Chart.js keeps its default shape. Chart.js does not resize a
+drawn chart for print, so a page printed from a phone keeps the shape it
+had on screen; `jimemo pdf` lays the page out at a desktop width.
+
 With `data` (the renderer's `c.data`, `{labels, series}`) the macro is
-static-first: the canvas starts `hidden` and an open
+static-first: the canvas (and its plot box) starts `hidden` and an open
 `<details class="jm-chart-data">` table of every label and value follows
 it, so the chart's information survives a reader with scripts disabled
 or blocked; the init script unhides the canvas and collapses the table
