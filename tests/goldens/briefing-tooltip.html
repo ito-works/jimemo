@@ -67,11 +67,13 @@
   --jm-chart-8: #eb6834; /* orange */
 
   /* ---- type: two voices ----
-   * prose — serif, carries content (body, titles, values)
-   * ui    — sans, carries apparatus (labels, captions, table headers) */
-  --jm-font-prose: "Iowan Old Style", Palatino, "Palatino Linotype",
-    "Book Antiqua", Georgia, "Hiragino Mincho ProN", "Yu Mincho",
-    "Noto Serif CJK JP", serif;
+   * prose — carries content (body, titles, values)
+   * ui    — carries apparatus (labels, captions, table headers)
+   * By default both are the same system sans-serif stack, written out
+   * twice so a theme can set either one without moving the other. */
+  --jm-font-prose: system-ui, -apple-system, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, "Hiragino Kaku Gothic ProN", "Yu Gothic",
+    "Noto Sans CJK JP", sans-serif;
   --jm-font-ui: system-ui, -apple-system, "Segoe UI", Roboto,
     "Helvetica Neue", Arial, "Hiragino Kaku Gothic ProN", "Yu Gothic",
     "Noto Sans CJK JP", sans-serif;
@@ -600,7 +602,7 @@ body {
 }
 
 /* page-header — the masthead of every jimemo page.
- * Signature: a short indigo bar above the kicker, serif title,
+ * Signature: a short indigo bar above the kicker, prose-voice title,
  * apparatus meta row, hairline rule below. */
 
 .jm-page-header {

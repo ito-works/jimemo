@@ -6,6 +6,22 @@ prints the version you have; each released version is tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- The default body text, titles and values are set in the system
+  sans-serif (system-ui), the face labels and table headers already used,
+  in place of the serif stack (Iowan Old Style, Palatino, Georgia,
+  Hiragino Mincho). Japanese text uses the Gothic faces (Hiragino Kaku
+  Gothic, Yu Gothic). Spacing and sizes are unchanged. Re-render a page
+  to pick it up; content files need no change.
+  - A page rendered with a theme that sets `--jm-font-prose` keeps its
+    face. `import-design` sets it whenever it finds the export's primary
+    font; when it finds none it says so in its review notes, and that
+    theme's pages get the new default too.
+  - To keep the old serif, save this as `~/.jimemo/themes/serif.css`
+    and render with `--theme serif`:
+
+    ```css
+    :root { --jm-font-prose: "Iowan Old Style", Palatino, "Palatino Linotype", "Book Antiqua", Georgia, "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif CJK JP", serif; }
+    ```
 - The default page is white with neutral greys, in place of the warm
   off-white "paper" ground and warm-tinted text. Re-render a page to pick
   it up; content files need no change.

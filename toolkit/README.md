@@ -6,8 +6,9 @@ import the macros and declare which components they use; the renderer
 inlines only that CSS into the final single-file page.
 
 The aesthetic is an exhibition catalog, not a dashboard: a white page
-and neutral greys, a dyed-indigo accent, serif prose with a tracked
-sans "apparatus" voice for labels, captions, and table headers. Dark
+and neutral greys, a dyed-indigo accent, prose in the system sans-serif,
+and a tracked uppercase "apparatus" voice for labels, captions, and table
+headers. Dark
 mode is the same page after dark — slate ground, neutral light text.
 Print always gets the light palette.
 
@@ -40,11 +41,14 @@ Print always gets the light palette.
 
 ### Type
 
-Two voices, three stacks — all system fonts:
+Two voices, three stacks — all system fonts. By default the two voices
+share one sans-serif stack and differ by size, case and tracking; the
+tokens stay separate so a theme can give prose its own face (a serif, say)
+without touching labels.
 
 | Token | Stack | Carries |
 |---|---|---|
-| `--jm-font-prose` | Iowan Old Style → Palatino → Georgia (+ Hiragino Mincho for CJK) | content: body, titles, values, tree names |
+| `--jm-font-prose` | system-ui (+ Hiragino Kaku Gothic for CJK), the same list as `--jm-font-ui` | content: body, titles, values, tree names |
 | `--jm-font-ui` | system-ui (+ Hiragino Kaku Gothic for CJK) | apparatus: labels, captions, dates, table headers — usually uppercase with `--jm-tracking-caps` |
 | `--jm-font-mono` | ui-monospace → Menlo/Consolas | code |
 
@@ -156,7 +160,7 @@ Import once per template:
 
 ### page-header
 
-The masthead: short indigo bar, kicker, serif title, apparatus meta row.
+The masthead: short indigo bar, kicker, prose-voice title, apparatus meta row.
 
 ```jinja
 {{ ui.page_header("The Wabana Garden in Midsummer",
@@ -174,7 +178,7 @@ under the subtitle. Without it the markup is unchanged.
 
 ### card-grid
 
-Catalog entries: 4:3 image plate, serif title, badge, apparatus meta.
+Catalog entries: 4:3 image plate, prose-voice title, badge, apparatus meta.
 The grid packs cards by `auto-fill` at a 14rem minimum. Classes the
 photo-catalog template emits directly: `jm-card-grid--columns` fixes the
 count at one column, two from 640px and three from 1100px (for a wide
