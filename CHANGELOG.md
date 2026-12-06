@@ -6,6 +6,12 @@ prints the version you have; each released version is tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- New template: `event-tracker`, the staff view of an event's open work.
+  It takes people, open tasks (owner, due date, `depends_on`) and
+  milestones, and draws a dated rail from `today` to `event_date` with
+  every due date on it, a dependency graph of blocked tasks, and the
+  tasks grouped by owner. Static, no script. Try it with
+  `jimemo render event-tracker templates/event-tracker/sample/content.yaml`.
 - The default body text, titles and values are set in the system
   sans-serif (system-ui), the face labels and table headers already used,
   in place of the serif stack (Iowan Old Style, Palatino, Georgia,

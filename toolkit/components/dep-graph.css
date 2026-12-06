@@ -1,0 +1,85 @@
+/* dep-graph — a static SVG graph of tasks that wait on other tasks,
+ * laid out by the template in columns: a blocker sits left of what it
+ * holds up, and each arrow runs from a blocker to its dependent. The
+ * SVG's paint comes from these rules, so themes and dark mode reach it.
+ * The SVG scales down to the column; under 700px it keeps its natural
+ * size and the frame scrolls sideways, since scaled-down labels would
+ * be unreadable. A list under it says the same in words. */
+
+.jm-depgraph__frame {
+  overflow-x: auto;
+  margin-block: var(--jm-space-3);
+}
+
+.jm-depgraph__svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+@media screen and (max-width: 699px) {
+  .jm-depgraph__svg { max-width: none; }
+}
+
+.jm-depgraph__edge {
+  fill: none;
+  stroke: var(--jm-muted);
+  stroke-width: 1.25;
+}
+
+.jm-depgraph__arrow {
+  fill: var(--jm-muted);
+}
+
+.jm-depgraph__box {
+  fill: var(--jm-surface);
+  stroke: var(--jm-border);
+  stroke-width: 1;
+}
+
+.jm-depgraph__node--blocker .jm-depgraph__box {
+  stroke: var(--jm-accent);
+  stroke-width: 1.5;
+}
+
+.jm-depgraph__node--overdue .jm-depgraph__box {
+  stroke: var(--jm-negative);
+  stroke-width: 2;
+}
+
+.jm-depgraph__meta,
+.jm-depgraph__due {
+  font-family: var(--jm-font-ui);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  fill: var(--jm-muted);
+}
+
+.jm-depgraph__node--overdue .jm-depgraph__due {
+  fill: var(--jm-negative);
+}
+
+.jm-depgraph__title {
+  font-family: var(--jm-font-prose);
+  font-size: 13px;
+  fill: var(--jm-text);
+}
+
+.jm-depgraph__list {
+  margin: var(--jm-space-3) 0 0;
+  padding-inline-start: var(--jm-space-5);
+  font-size: var(--jm-text-sm);
+  line-height: var(--jm-leading-snug);
+  color: var(--jm-muted);
+}
+
+.jm-depgraph__list strong {
+  color: var(--jm-text);
+  font-weight: 600;
+}
+
+@media print {
+  .jm-depgraph__frame { overflow: visible; }
+  .jm-depgraph { break-inside: avoid; }
+}

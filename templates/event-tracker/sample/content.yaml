@@ -1,0 +1,33 @@
+# An invented event: every name, date and task below is made up.
+title: Lindenfeld Neighbourhood Science Fair
+kicker: Tracker
+subtitle: 46 days to 2027-04-17
+today: 2027-03-02
+event_date: 2027-04-17
+meta:
+  - "open: 12"
+  - "blocked: 5"
+  - "overdue: 2"
+people:
+  - {id: maren, name: Maren Holloway, role: Fair lead}
+  - {id: tobi, name: Tobi Achterberg, role: Venue and logistics}
+  - {id: priya, name: Priya Velasco, role: Judging}
+  - {id: oskar, name: Oskar Lindqvist-Ferro, role: Volunteers and outreach}
+tasks:
+  - {id: t1, title: Sign the school gym hire agreement, owner: tobi, due: 2027-02-26}
+  - {id: t2, title: Confirm table and power plan with the caretaker, owner: tobi, due: 2027-03-12, depends_on: [t1]}
+  - {id: t3, title: Open student registration, owner: maren, due: 2027-03-08}
+  - {id: t4, title: Recruit twelve judges, owner: priya, due: 2027-03-19}
+  - {id: t5, title: Publish the judging rubric, owner: priya, due: 2027-03-26, depends_on: [t4]}
+  - {id: t6, title: Assign judges to project categories, owner: priya, due: 2027-04-05, depends_on: [t4, t3]}
+  - {id: t7, title: Draw the floor plan with booth numbers, owner: tobi, due: 2027-04-02, depends_on: [t2, t3]}
+  - {id: t8, title: Print signage and booth cards, owner: oskar, due: 2027-04-09, depends_on: [t7]}
+  - {id: t9, title: Book two volunteers per hall entrance, owner: oskar, due: 2027-03-01}
+  - {id: t10, title: Order ribbons and certificates, owner: maren, due: 2027-03-30}
+  - {id: t11, title: "Do we need a first-aid volunteer on site?", owner: maren, kind: question}
+  - {id: t12, title: Send thank-you notes to judges, owner: priya, due: 2027-04-24}
+milestones:
+  - {date: 2027-03-15, title: Registration closes}
+  - {date: 2027-04-12, title: Set-up walkthrough}
+footer_left: generated 2027-03-02
+footer_right: an invented sample
