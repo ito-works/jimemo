@@ -25,6 +25,7 @@
   fill: none;
   stroke: var(--jm-muted);
   stroke-width: 1.25;
+  stroke-linejoin: round;
 }
 
 .jm-depgraph__arrow {

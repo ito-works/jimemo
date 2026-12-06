@@ -12,7 +12,7 @@
     ("question" prefixes "Q:"), depends_on? (task ids)}; milestones are
     {date, title}. A depends_on id that names no listed task is ignored
     (a closed task blocks nothing). A task without an owner is drawn on
-    the rail and in the graph but listed under no one. -#}
+    the rail and in the graph and listed under "Unassigned". -#}
 {% extends "page.html.j2" %}
 {% import "macros.html.j2" as ui %}
 {% set wide = true %}
@@ -58,7 +58,7 @@
 {%- set ds = iso_day(t.due|default(none)) if t.due|default(none) is not none else "" -%}
 {%- set wants = t.depends_on|default([]) or [] -%}
 {%- set wants = [wants] if wants is string else wants -%}
-{%- set deps = wants|map("string")|select("in", ids)|reject("equalto", tid)|unique|list -%}
+{%- set deps = wants|map("string")|select("in", ids)|reject("equalto", tid)|unique(case_sensitive=true)|list -%}
 {%- set owner = t.owner|default(none) -%}
 {%- set _ = info.update({tid: {
       "task": t,
@@ -149,7 +149,7 @@
 {%- if info[tid].deps %}{% if tid not in gids %}{% set _ = gids.append(tid) %}{% endif %}{% endif -%}
 {%- for d in info[tid].deps %}{% if d not in gids %}{% set _ = gids.append(d) %}{% endif %}{% endfor -%}
 {%- endfor -%}
-{%- set gids = ids|select("in", gids)|unique|list -%}
+{%- set gids = ids|select("in", gids)|unique(case_sensitive=true)|list -%}
 <section class="jm-depgraph">
 <h2 class="jm-board-section__heading">What waits on what</h2>
 {% if not gids %}
@@ -167,29 +167,57 @@
 {%- set cols = depth.values()|unique|sort|list -%}
 {%- set W, H, GX, GY, PAD = 208, 64, 56, 14, 8 -%}
 {%- set filled = {} -%}
-{%- set pos = {} -%}
+{%- set cell = {} -%}
 {%- for tid in gids -%}
 {%- set c = cols.index(depth[tid]) -%}
 {%- set r = filled.get(c, 0) -%}
 {%- set _ = filled.update({c: r + 1}) -%}
-{%- set _ = pos.update({tid: [PAD + c * (W + GX), PAD + r * (H + GY)]}) -%}
+{%- set _ = cell.update({tid: [c, r]}) -%}
 {%- endfor -%}
-{%- set width = PAD * 2 + cols|length * W + (cols|length - 1) * GX -%}
-{%- set height = PAD * 2 + (filled.values()|max) * H + (filled.values()|max - 1) * GY -%}
+{%- set rows = filled.values()|max -%}
+{#- An edge between neighbouring columns is a curve inside the gap
+    between them. Any other edge (one that skips a column, or runs back
+    in a cycle) is routed so it crosses no box: out into the gap right of
+    its blocker, along the free channel between two rows, and in from
+    the gap left of its dependent. A back edge needs a margin left and
+    right of the columns; a single row needs a channel below it. -#}
+{%- set ns = namespace(routed=false, back=false) -%}
+{%- for tid in gids %}{% for d in info[tid].deps -%}
+{%- if cell[tid][0] != cell[d][0] + 1 %}{% set ns.routed = true %}{% endif -%}
+{%- if cell[tid][0] <= cell[d][0] %}{% set ns.back = true %}{% endif -%}
+{%- endfor %}{% endfor -%}
+{%- set XP = PAD + GX // 2 if ns.back else PAD -%}
+{%- set pos = {} -%}
+{%- for tid in gids %}{% set _ = pos.update({tid: [XP + cell[tid][0] * (W + GX), PAD + cell[tid][1] * (H + GY)]}) %}{% endfor -%}
+{%- set width = XP * 2 + cols|length * W + (cols|length - 1) * GX -%}
+{%- set height = PAD * 2 + rows * H + (rows - 1) * GY + (GY if ns.routed and rows == 1 else 0) -%}
 <div class="jm-depgraph__frame">
 <svg class="jm-depgraph__svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {{ width }} {{ height }}" width="{{ width }}" height="{{ height }}" role="img" aria-label="Dependency graph: each arrow runs from a task to the task that waits on it.">
 {%- for tid in gids %}{% for d in info[tid].deps %}
 {%- set x1 = pos[d][0] + W -%}{%- set y1 = pos[d][1] + H // 2 -%}
 {%- set x2 = pos[tid][0] - 2 -%}{%- set y2 = pos[tid][1] + H // 2 -%}
-{%- set mx = (x1 + x2) // 2 if x2 > x1 else x1 + GX // 2 %}
-<path class="jm-depgraph__edge" d="M {{ x1 }} {{ y1 }} C {{ mx }} {{ y1 }}, {{ mx if x2 > x1 else x2 - GX // 2 }} {{ y2 }}, {{ x2 }} {{ y2 }}"/>
+{%- if cell[tid][0] == cell[d][0] + 1 -%}
+{%- set mx = (x1 + x2) // 2 %}
+<path class="jm-depgraph__edge" d="M {{ x1 }} {{ y1 }} C {{ mx }} {{ y1 }}, {{ mx }} {{ y2 }}, {{ x2 }} {{ y2 }}"/>
+{%- else -%}
+{#- Channel k runs between rows k - 1 and k; channel rows (only when
+    there is one row) runs below the last. -#}
+{%- set r1, r2 = cell[d][1], cell[tid][1] -%}
+{%- set k = [r1, r2]|max if r1 != r2 else r1 + 1 -%}
+{%- set k = ([[k, 1]|max, rows - 1]|min) if rows > 1 else 1 -%}
+{%- set yc = PAD + k * (H + GY) - GY // 2 -%}
+{%- set ga = x1 + GX // 2 -%}{%- set gb = pos[tid][0] - GX // 2 %}
+<path class="jm-depgraph__edge" d="M {{ x1 }} {{ y1 }} L {{ ga }} {{ y1 }} L {{ ga }} {{ yc }} L {{ gb }} {{ yc }} L {{ gb }} {{ y2 }} L {{ x2 }} {{ y2 }}"/>
+{%- endif %}
 <path class="jm-depgraph__arrow" d="M {{ x2 }} {{ y2 }} l -7 -4 v 8 z"/>
 {%- endfor %}{% endfor %}
 {%- for tid in gids %}
 {%- set row = info[tid] -%}
 {%- set t = row.task %}
 <g class="jm-depgraph__node{% if row.deps %} jm-depgraph__node--blocked{% else %} jm-depgraph__node--blocker{% endif %}{% if row.overdue %} jm-depgraph__node--overdue{% endif %}" transform="translate({{ pos[tid][0] }} {{ pos[tid][1] }})">
-<title>{{ tid }} {{ row.label }}{% if row.owner %} — {{ row.owner }}{% endif %}{% if t.due|default(none) is not none %}, due {{ t.due }}{% endif %}</title>
+{#- jimemo check refuses any "<" in an SVG <title>, escaped or not
+    (jimemo#cg2h), so the hover text shows a full-width ＜ instead. #}
+<title>{{ (tid ~ " " ~ row.label ~ (" — " ~ row.owner if row.owner else "") ~ (", due " ~ t.due if t.due|default(none) is not none else ""))|replace("<", "＜") }}</title>
 <rect class="jm-depgraph__box" width="{{ W }}" height="{{ H }}" rx="3"/>
 <text class="jm-depgraph__meta" x="10" y="18">{{ tid|truncate(10, true, "…", 0) }}{% if row.owner %} · {{ row.owner|truncate(22, true, "…", 0) }}{% endif %}</text>
 <text class="jm-depgraph__title" x="10" y="37">{{ row.label|truncate(27, true, "…", 0) }}</text>
@@ -213,15 +241,18 @@
 {%- set known = owners|map(attribute=0)|list -%}
 {%- for t in tasks -%}
 {%- set o = t.owner|default(none) -%}
-{%- if o is not none and o|string not in known %}{% set _ = known.append(o|string) %}{% set _ = owners.append([o|string, o|string, none]) %}{% endif -%}
+{%- if o is not none and o|string != "" and o|string not in known %}{% set _ = known.append(o|string) %}{% set _ = owners.append([o|string, o|string, none]) %}{% endif -%}
 {%- endfor -%}
+{#- A task with no owner goes in a last group, so no open task is left
+    off the page; an empty owner counts as none. -#}
+{%- set _ = owners.append(["", "Unassigned", none]) -%}
 <section class="jm-owners">
 <h2 class="jm-board-section__heading">Open tasks by owner</h2>
 <div class="jm-owners__grid">
 {%- for oid, oname, orole in owners %}
 {%- set mine = [] -%}
 {%- for t in tasks -%}
-{%- if t.owner|default(none) is not none and t.owner|string == oid -%}
+{%- if (t.owner|default(none) is not none and t.owner|string or "") == oid -%}
 {%- set row = info[t.id|string] -%}
 {%- set _ = mine.append([0 if row.day != "" else 1, row.day|int if row.day != "" else 0, loop.index0, t.id|string]) -%}
 {%- endif -%}
