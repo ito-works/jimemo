@@ -44,6 +44,18 @@
   width: 100%;
 }
 
+/* Print: Chart.js draws once and does not resize for paper, so the
+ * canvas keeps the size it had on screen. A 2:1 box at the paper's
+ * width would be shorter than that canvas and let it spill over the
+ * next block; the box takes the canvas's height instead, as a bare
+ * canvas always did. */
+@media print {
+  .jm-chart-plot--sized {
+    aspect-ratio: auto;
+    min-height: 0;
+  }
+}
+
 /* The script-free fallback (jimemo#s3e6): an open "Chart data" table
  * that the chart's init script collapses to its summary line once the
  * canvas is drawn. With scripts disabled or blocked it stays open and
@@ -77,6 +89,13 @@
   border-block-end: 1px solid var(--jm-border);
   vertical-align: top;
   white-space: normal;
+}
+
+/* On a phone the row headers tighten with data-table.css's cells. */
+@media screen and (max-width: 640px) {
+  .jm-chart-data tbody th {
+    padding-inline-end: var(--jm-space-2);
+  }
 }
 
 /* jm-chart-grid — consecutive chart blocks side by side (jimemo#rkgb).

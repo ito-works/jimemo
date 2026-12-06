@@ -344,7 +344,9 @@ as written.
   reports 0.0.4 or later.
 - **Templates:** `chart-dashboard` passes its data. A personal template
   gets the fallback by calling `ui.chart(c.id, c.init_js, data=c.data,
-  title=c.title)`; the two-argument call still renders the bare canvas.
+  title=c.title, type=c.type)` (`type` gives a bar or line chart its
+  phone-height plot box); the two-argument call still renders the bare
+  canvas.
   List `data-table` in the manifest's `components` too for the table's
   full styling (chart-block alone keeps it scrollable but unstyled).
 - **Older pages are not upgraded.** A page rendered before 0.0.4 is

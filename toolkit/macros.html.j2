@@ -196,7 +196,8 @@
 
 {#- chart: a canvas + its single inline init <script> — the ONLY macro
     that may emit script, and only from the renderer's `charts` context
-    entries: {{ ui.chart(c.id, c.init_js) }}.
+    entries: {{ ui.chart(c.id, c.init_js, data=c.data, title=c.title,
+    type=c.type) }}.
 
     SECURITY (see charts.py's module docstring, "The security crux"):
     init_js MUST be the renderer-supplied value — the full script body
