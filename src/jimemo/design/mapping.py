@@ -727,13 +727,13 @@ _ROLE_ORDER = (
 # dark) still wins by specificity.
 _LIGHT_DEFAULTS = {
     "color-scheme": "light",
-    "--jm-bg": "#faf9f7",
+    "--jm-bg": "#ffffff",
     "--jm-surface": "#ffffff",
-    "--jm-text": "#262521",
-    "--jm-muted": "#6b6459",
+    "--jm-text": "#232427",
+    "--jm-muted": "#5f6368",
     "--jm-accent": "#17597a",
     "--jm-accent-contrast": "#ffffff",
-    "--jm-border": "#e4e0d8",
+    "--jm-border": "#dcdee2",
     "--jm-positive": "#2f6b46",
     "--jm-negative": "#a63d33",
     "--jm-chart-1": "#2a78d6",
@@ -744,8 +744,8 @@ _LIGHT_DEFAULTS = {
     "--jm-chart-6": "#e34948",
     "--jm-chart-7": "#e87ba4",
     "--jm-chart-8": "#eb6834",
-    "--jm-shadow-sm": "0 1px 2px rgba(31, 27, 20, 0.05)",
-    "--jm-shadow-md": "0 1px 2px rgba(31, 27, 20, 0.05), 0 6px 18px rgba(31, 27, 20, 0.06)",
+    "--jm-shadow-sm": "0 1px 2px rgba(24, 26, 31, 0.05)",
+    "--jm-shadow-md": "0 1px 2px rgba(24, 26, 31, 0.05), 0 6px 18px rgba(24, 26, 31, 0.06)",
 }
 
 

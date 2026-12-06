@@ -35,8 +35,8 @@ DARK_TOKENS = {f"--jm-chart-{i + 1}": c for i, c in enumerate(DARK)}
 LIGHT_TOKENS = {f"--jm-chart-{i + 1}": c for i, c in enumerate(DEFAULT_PALETTE)}
 # Chart chrome (jimemo#e2sb): text from --jm-muted, lines from --jm-border,
 # tick label backdrops (radar) from --jm-surface.
-DARK_CHROME = {"--jm-muted": "#a29b8d", "--jm-border": "#34383f", "--jm-surface": "#1e2126"}
-LIGHT_CHROME = {"--jm-muted": "#6b6459", "--jm-border": "#e4e0d8", "--jm-surface": "#ffffff"}
+DARK_CHROME = {"--jm-muted": "#9ea2a9", "--jm-border": "#34383f", "--jm-surface": "#1e2126"}
+LIGHT_CHROME = {"--jm-muted": "#5f6368", "--jm-border": "#dcdee2", "--jm-surface": "#ffffff"}
 
 # Reads {body, tokens, steps} on stdin. Steps: ["tokens", {...}],
 # ["mutate"] (data-theme changed), ["media"] (prefers-color-scheme
@@ -270,8 +270,8 @@ def test_print_uses_the_baked_light_palette_then_restores():
 
 LIB_BACKDROP = "rgba(255, 255, 255, 0.75)"
 LIB = {"color": "#666", "borderColor": "rgba(0,0,0,0.1)", "backdrop": LIB_BACKDROP}
-DARK_LIB = {"color": "#a29b8d", "borderColor": "#34383f", "backdrop": "#1e2126"}
-LIGHT_LIB = {"color": "#6b6459", "borderColor": "#e4e0d8", "backdrop": "#ffffff"}
+DARK_LIB = {"color": "#9ea2a9", "borderColor": "#34383f", "backdrop": "#1e2126"}
+LIGHT_LIB = {"color": "#5f6368", "borderColor": "#dcdee2", "backdrop": "#ffffff"}
 
 
 def test_first_draw_takes_chrome_colors_from_the_tokens():
@@ -284,14 +284,14 @@ def test_first_draw_takes_chrome_colors_from_the_tokens():
 
 
 def test_chrome_tokens_are_trimmed():
-    out = run(bar_config(1), {"--jm-muted": " #a29b8d ", "--jm-border": "\t#34383f",
+    out = run(bar_config(1), {"--jm-muted": " #9ea2a9 ", "--jm-border": "\t#34383f",
                               "--jm-surface": "#1e2126\n"})
     assert out["firstChrome"] == [DARK_LIB]
 
 
 def test_empty_chrome_tokens_leave_the_library_defaults():
-    out = run(bar_config(1), {**DARK_TOKENS, "--jm-muted": "#a29b8d"})
-    assert out["firstChrome"] == [{"color": "#a29b8d", "borderColor": "rgba(0,0,0,0.1)",
+    out = run(bar_config(1), {**DARK_TOKENS, "--jm-muted": "#9ea2a9"})
+    assert out["firstChrome"] == [{"color": "#9ea2a9", "borderColor": "rgba(0,0,0,0.1)",
                                    "backdrop": LIB_BACKDROP}]
 
 
