@@ -761,12 +761,46 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+/* A numeric column's header sits over its numbers. Needs the th in the
+ * selector: `.jm-data-table th` above sets every header to start and
+ * outranks the bare modifier class. */
+.jm-data-table th.jm-data-table__cell--num {
+  text-align: end;
+}
+
 /* A total column (column key total: true): header and cells in the
  * bold weight and the text color, so the sum reads apart from its
  * parts. */
 .jm-data-table .jm-data-table__cell--total {
   font-weight: 700;
   color: var(--jm-text);
+}
+
+/* Narrow screens: headers wrap and sit on the rule under the header
+ * row, and cells keep less space between columns, so a four- or
+ * five-column numeric table fits a phone without sideways scrolling.
+ * A table that still cannot fit scrolls inside __scroll. Screen only:
+ * print keeps the wide-screen layout. */
+@media screen and (max-width: 640px) {
+  .jm-data-table th {
+    white-space: normal;
+    vertical-align: bottom;
+  }
+
+  .jm-data-table th,
+  .jm-data-table td {
+    padding-inline: var(--jm-space-2);
+  }
+
+  .jm-data-table th:first-child,
+  .jm-data-table td:first-child {
+    padding-inline-start: 0;
+  }
+
+  .jm-data-table th:last-child,
+  .jm-data-table td:last-child {
+    padding-inline-end: 0;
+  }
 }
 
 @media print {
