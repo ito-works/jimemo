@@ -159,3 +159,104 @@ def test_a_single_dependency_may_be_written_without_a_list(tmp_path):
     html = render_text(tmp_path, text)
     graph = html.split('class="jm-depgraph"', 1)[1].split("</section>", 1)[0]
     assert graph.count('class="jm-depgraph__edge"') == 3
+
+
+def test_a_task_with_no_owner_is_listed_as_unassigned(tmp_path):
+    # Owner and due are optional; a task with neither and no dependency
+    # appears on neither the rail nor the graph, so the owner list must
+    # carry it or its title never reaches the page.
+    text = MINIMAL.replace(
+        "milestones:", "  - {id: t6, title: Find a ferry timetable}\nmilestones:")
+    html = render_text(tmp_path, text)
+    owners = html.split('class="jm-owners"', 1)[1].split("</section>", 1)[0]
+    assert "Unassigned" in owners
+    assert owners.index("Bo Example") < owners.index("Unassigned")
+    assert "Find a ferry timetable" in owners.split("Unassigned", 1)[1]
+
+
+def test_no_unassigned_group_when_every_task_has_an_owner(tmp_path):
+    html = render_text(tmp_path, MINIMAL)
+    assert "Unassigned" not in html
+
+
+def test_task_ids_differing_only_in_case_stay_distinct(tmp_path):
+    text = """\
+title: Walk
+today: 2027-03-01
+event_date: 2027-03-11
+people: [{id: ana, name: Ana Example}]
+tasks:
+  - {id: A, title: Upper task, owner: ana, depends_on: [a, B]}
+  - {id: a, title: Lower task, owner: ana}
+  - {id: B, title: Second upper, owner: ana, depends_on: [b]}
+  - {id: b, title: Second lower, owner: ana}
+"""
+    html = render_text(tmp_path, text)
+    graph = html.split('class="jm-depgraph"', 1)[1].split("</section>", 1)[0]
+    # Four nodes and three edges: A<-a, A<-B, B<-b.
+    assert graph.count('<g class="jm-depgraph__node') == 4
+    assert graph.count('class="jm-depgraph__edge"') == 3
+    assert "Upper task</strong> (Ana Example) waits on a Lower task" in graph
+
+
+def test_task_text_with_a_less_than_sign_renders_and_passes_check(tmp_path):
+    text = MINIMAL.replace("title: Pack the lanterns", 'title: "Confirm cost < 100"')
+    src = tmp_path / "content.yaml"
+    src.write_text(text, encoding="utf-8")
+    out = tmp_path / "out.html"
+    assert main(["render", "event-tracker", str(src), "-o", str(out)]) == 0
+    assert main(["check", str(out)]) == 0
+    assert "Confirm cost &lt; 100" in out.read_text(encoding="utf-8")
+
+
+def _boxes_and_edges(graph):
+    boxes = [(int(x), int(y)) for x, y in re.findall(
+        r'<g class="jm-depgraph__node[^"]*" transform="translate\((\d+) (\d+)\)">', graph)]
+    w, h = (int(v) for v in re.search(
+        r'class="jm-depgraph__box" width="(\d+)" height="(\d+)"', graph).groups())
+    edges = re.findall(r'class="jm-depgraph__edge" d="([^"]*)"', graph)
+    return boxes, w, h, edges
+
+
+def _hits_box(p, q, box, w, h):
+    """Whether segment p-q (sampled) enters the box's interior."""
+    (x0, y0) = box
+    for i in range(1, 50):
+        x = p[0] + (q[0] - p[0]) * i / 50
+        y = p[1] + (q[1] - p[1]) * i / 50
+        if x0 < x < x0 + w and y0 < y < y0 + h:
+            return True
+    return False
+
+
+def test_edges_that_skip_a_column_route_around_boxes(tmp_path):
+    # MINIMAL: t1 -> t3 skips t2's column, all three on the first row, so
+    # a straight route would pass under t2's box.
+    html = render_text(tmp_path, MINIMAL)
+    graph = html.split('class="jm-depgraph"', 1)[1].split("</section>", 1)[0]
+    boxes, w, h, edges = _boxes_and_edges(graph)
+    assert len(edges) == 3
+    for d in edges:
+        nums = [float(n) for n in re.findall(r"-?\d+(?:\.\d+)?", d)]
+        points = list(zip(nums[0::2], nums[1::2]))
+        for p, q in zip(points, points[1:]):
+            for box in boxes:
+                assert not _hits_box(p, q, box, w, h), (d, box)
+
+
+def test_back_edges_of_a_cycle_route_around_boxes(tmp_path):
+    text = MINIMAL.replace(
+        "  - {id: t1, title: Book the hall, owner: ana, due: 2027-03-06}",
+        "  - {id: t1, title: Book the hall, owner: ana, due: 2027-03-06, depends_on: [t3]}")
+    html = render_text(tmp_path, text)
+    graph = html.split('class="jm-depgraph"', 1)[1].split("</section>", 1)[0]
+    boxes, w, h, edges = _boxes_and_edges(graph)
+    vb = [int(v) for v in re.search(r'viewBox="0 0 (\d+) (\d+)"', graph).groups()]
+    for d in edges:
+        nums = [float(n) for n in re.findall(r"-?\d+(?:\.\d+)?", d)]
+        points = list(zip(nums[0::2], nums[1::2]))
+        for x, y in points:
+            assert 0 <= x <= vb[0] and 0 <= y <= vb[1], (d, vb)
+        for p, q in zip(points, points[1:]):
+            for box in boxes:
+                assert not _hits_box(p, q, box, w, h), (d, box)
