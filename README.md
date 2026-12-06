@@ -108,9 +108,9 @@ calling shell resolves, so that `python3` has to meet the floor.
 
 ## Usage
 
-Eight seed templates ship in `templates/`: `briefing`, `chart-dashboard`,
-`data-dashboard`, `genealogy`, `ops-board`, `photo-catalog`,
-`research-bible`, `timeline`.
+Nine seed templates ship in `templates/`: `briefing`, `chart-dashboard`,
+`data-dashboard`, `event-tracker`, `genealogy`, `ops-board`,
+`photo-catalog`, `research-bible`, `timeline`.
 
 List what's available:
 
@@ -119,6 +119,7 @@ $ jimemo list
 briefing	/path/to/jimemo/templates/briefing
 chart-dashboard	/path/to/jimemo/templates/chart-dashboard
 data-dashboard	/path/to/jimemo/templates/data-dashboard
+event-tracker	/path/to/jimemo/templates/event-tracker
 genealogy	/path/to/jimemo/templates/genealogy
 ops-board	/path/to/jimemo/templates/ops-board
 photo-catalog	/path/to/jimemo/templates/photo-catalog

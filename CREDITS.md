@@ -22,6 +22,7 @@ source.
 
 | Template | Source |
 | --- | --- |
+| event-tracker | Invented for jimemo: the event, people, dates and tasks are fictional. |
 | research-bible | Sample adapted (heavily trimmed) from the goal-elicitation example Bible bundled with [deeper-research](https://github.com/nraford7/deeper-research); the template's slot structure mirrors that pipeline's output. |
 
 The adapted deeper-research material is MIT-licensed; its notice is

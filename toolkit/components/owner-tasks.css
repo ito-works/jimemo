@@ -1,0 +1,82 @@
+/* owner-tasks — open tasks grouped under the person who owns them: a
+ * grid of owner columns, each a name, an optional role and its tasks
+ * in due order. A task's id and due date speak in the apparatus voice;
+ * an overdue due date turns bengara, and a blocked task names what it
+ * waits on. */
+
+.jm-owners__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+  gap: var(--jm-space-4);
+}
+
+.jm-owner {
+  background: var(--jm-surface);
+  border: 1px solid var(--jm-border);
+  border-radius: var(--jm-radius-sm);
+  padding: var(--jm-space-3) var(--jm-space-4);
+  break-inside: avoid;
+}
+
+.jm-owner__name {
+  margin: 0;
+  font-family: var(--jm-font-prose);
+  font-size: var(--jm-text-md);
+  font-weight: 700;
+  line-height: var(--jm-leading-snug);
+}
+
+.jm-owner__role {
+  margin: 0;
+  font-family: var(--jm-font-ui);
+  font-size: var(--jm-text-xs);
+  text-transform: uppercase;
+  letter-spacing: var(--jm-tracking-caps);
+  color: var(--jm-muted);
+}
+
+.jm-owner__tasks {
+  list-style: none;
+  margin: var(--jm-space-2) 0 0;
+  padding: 0;
+}
+
+.jm-owner__task {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--jm-space-2);
+  padding-block: var(--jm-space-2);
+  border-block-start: 1px solid var(--jm-border);
+  line-height: var(--jm-leading-snug);
+}
+
+.jm-owner__id,
+.jm-owner__due,
+.jm-owner__waits {
+  font-family: var(--jm-font-ui);
+  font-size: var(--jm-text-xs);
+  text-transform: uppercase;
+  letter-spacing: var(--jm-tracking-caps);
+  color: var(--jm-muted);
+}
+
+.jm-owner__title {
+  flex: 1 1 10rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.jm-owner__due,
+.jm-owner__waits {
+  flex-basis: 100%;
+}
+
+.jm-owner__task--overdue .jm-owner__due {
+  color: var(--jm-negative);
+  font-weight: 700;
+}
+
+.jm-owner__task--blocked .jm-owner__waits {
+  color: var(--jm-accent);
+}

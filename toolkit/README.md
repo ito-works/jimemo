@@ -329,6 +329,25 @@ emits the classes directly.
 </section>
 ```
 
+### date-rail, dep-graph, owner-tasks
+
+Class-based, no macro: the event-tracker's three bands, laid out by its
+template. `date-rail` places each lane's `.jm-rail__mark` on a shared
+span from today to the event through the inline custom property `--at`
+(0-100%), which the template computes from the dates; a lane's modifier
+(`--task`, `--milestone`, `--event`, `--overdue`, `--past`, `--after`)
+sets the mark. `dep-graph` paints an inline SVG of `.jm-depgraph__node`
+boxes and `.jm-depgraph__edge` arrows from CSS, so themes reach it; a
+narrow screen scrolls it rather than shrink it. `owner-tasks` is a grid
+of `.jm-owner` columns, one per person, each an ordered task list.
+
+```jinja
+<li class="jm-rail__lane jm-rail__lane--task">
+  <div class="jm-rail__label">...</div>
+  <div class="jm-rail__track"><span class="jm-rail__mark" style="--at: 42.0%"></span></div>
+</li>
+```
+
 ### chart-block
 
 The chart-dashboard layout cell: a titled block wrapping the `ui.chart`

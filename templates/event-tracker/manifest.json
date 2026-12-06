@@ -1,0 +1,27 @@
+{
+  "name": "event-tracker",
+  "version": 1,
+  "title": "Event tracker",
+  "description": "An event's open work for staff: a dated rail from today to the event with due dates and milestones on it, a dependency graph of blocked tasks, and open tasks grouped by owner.",
+  "slots": {
+    "title": {"type": "text", "required": true},
+    "kicker": {"type": "text"},
+    "subtitle": {"type": "text"},
+    "today": {"type": "text", "required": true},
+    "event_date": {"type": "text", "required": true},
+    "meta": {"type": "data"},
+    "people": {"type": "data", "required": true},
+    "tasks": {"type": "data", "required": true},
+    "milestones": {"type": "data"},
+    "footer_left": {"type": "text"},
+    "footer_right": {"type": "text"}
+  },
+  "components": ["page-header", "meta-pills", "board-section", "date-rail", "dep-graph", "owner-tasks"],
+  "charts": [],
+  "suitability": {
+    "keywords": ["tracker", "blocked:", "overdue:", "days to"],
+    "content_kinds": ["tabular-data"],
+    "good_for": "Tracking the open work before an event: who owns which task, when each is due against the event date, and which tasks wait on others.",
+    "labeled_hash": "14c6ea168f7d0481388a77435bf0d7a49a12af8314c66a4b7ce47cf5b9a2262e"
+  }
+}

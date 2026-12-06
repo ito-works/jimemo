@@ -1,0 +1,1441 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="robots" content="noindex">
+<title>Lindenfeld Neighbourhood Science Fair</title>
+<style>
+/* jimemo design tokens
+ *
+ * The only file that defines color, type, and rhythm. Components and
+ * templates consume these custom properties and never hard-code values;
+ * a theme is a file that overrides them.
+ *
+ * Palette: unbleached paper and sumi ink, with a dyed-indigo (ai) accent.
+ * Dark is the same page after dark — ink-slate ground, paper-toned text.
+ *
+ * Three blocks below must stay in sync:
+ *   1. :root                              — light (default)
+ *   2. @media (prefers-color-scheme: dark) :root  — dark via OS
+ *   3. :root[data-theme="dark"] / [data-theme="light"] — explicit override,
+ *      wins over the media query in both directions by specificity.
+ */
+
+:root {
+  color-scheme: light;
+
+  /* ---- color roles ---- */
+  --jm-bg: #faf9f7;
+  --jm-surface: #ffffff;
+  --jm-text: #262521;
+  --jm-muted: #6b6459;
+  --jm-accent: #17597a;
+  --jm-accent-contrast: #ffffff;
+  --jm-border: #e4e0d8;
+  --jm-positive: #2f6b46;
+  --jm-negative: #a63d33;
+
+  /* ---- chart palette (categorical) ----
+   * Eight-hue dataviz palette in a fixed, CVD-optimized order — never
+   * reorder, never cycle past 8 (a 9th series folds into "Other" or
+   * small multiples, per the dataviz skill's non-negotiables). It is
+   * deliberately brand-neutral rather than derived from --jm-accent:
+   * chart series need an identity channel distinct from that
+   * editorial role. The chart library paints its own bitmap, which
+   * cannot read custom properties itself, so each chart's init script
+   * reads them at view time: it swaps the series colors src/jimemo/
+   * charts.py DEFAULT_PALETTE baked into the config for these
+   * --jm-chart-N values, sets the axis, legend and grid colors from
+   * --jm-muted and --jm-border and radar tick backdrops from
+   * --jm-surface, and repaints when the theme changes.
+   * DEFAULT_PALETTE is what print and an empty token fall back to,
+   * so its values must match this block's light-mode values exactly
+   * (tests/test_charts.py checks the two stay in sync).
+   * Validated with dataviz/scripts/validate_palette.js against both
+   * --jm-bg and --jm-surface (the drawing surface has no fill of its
+   * own, so it shows whichever it's placed on), light and dark; see
+   * toolkit/README.md for the full report. */
+  --jm-chart-1: #2a78d6; /* blue */
+  --jm-chart-2: #1baf7a; /* aqua */
+  --jm-chart-3: #eda100; /* yellow */
+  --jm-chart-4: #008300; /* green */
+  --jm-chart-5: #4a3aa7; /* violet */
+  --jm-chart-6: #e34948; /* red */
+  --jm-chart-7: #e87ba4; /* magenta */
+  --jm-chart-8: #eb6834; /* orange */
+
+  /* ---- type: two voices ----
+   * prose — serif, carries content (body, titles, values)
+   * ui    — sans, carries apparatus (labels, captions, table headers) */
+  --jm-font-prose: "Iowan Old Style", Palatino, "Palatino Linotype",
+    "Book Antiqua", Georgia, "Hiragino Mincho ProN", "Yu Mincho",
+    "Noto Serif CJK JP", serif;
+  --jm-font-ui: system-ui, -apple-system, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, "Hiragino Kaku Gothic ProN", "Yu Gothic",
+    "Noto Sans CJK JP", sans-serif;
+  --jm-font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo,
+    Consolas, "Liberation Mono", monospace;
+
+  /* 1.25-ratio modular scale anchored at a 17px (1.0625rem) body */
+  --jm-text-xs: 0.68rem;
+  --jm-text-sm: 0.85rem;
+  --jm-text-md: 1.0625rem;
+  --jm-text-lg: 1.3281rem;
+  --jm-text-xl: 1.6602rem;
+  --jm-text-2xl: 2.0752rem;
+  --jm-text-3xl: 2.594rem;
+
+  --jm-leading-tight: 1.12;
+  --jm-leading-snug: 1.4;
+  --jm-leading-body: 1.72;
+  --jm-tracking-caps: 0.14em; /* for uppercase apparatus text */
+
+  /* ---- spacing scale ---- */
+  --jm-space-1: 0.25rem;
+  --jm-space-2: 0.5rem;
+  --jm-space-3: 0.75rem;
+  --jm-space-4: 1rem;
+  --jm-space-5: 1.5rem;
+  --jm-space-6: 2.25rem;
+  --jm-space-7: 3.25rem;
+  --jm-space-8: 4.5rem;
+
+  /* ---- radius ---- */
+  --jm-radius-sm: 4px;
+  --jm-radius-md: 8px;
+  --jm-radius-lg: 14px;
+
+  /* ---- elevation: whispers, not drops ---- */
+  --jm-shadow-sm: 0 1px 2px rgba(31, 27, 20, 0.05);
+  --jm-shadow-md: 0 1px 2px rgba(31, 27, 20, 0.05),
+    0 6px 18px rgba(31, 27, 20, 0.06);
+
+  /* ---- layout ---- */
+  --jm-content-max: 46rem;  /* reading column, ~70ch of serif */
+  --jm-content-wide: 72rem; /* grids, dashboards, wide tables */
+}
+
+/* ---- dark via OS preference ---- */
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+
+    --jm-bg: #16181b;
+    --jm-surface: #1e2126;
+    --jm-text: #e9e5dc;
+    --jm-muted: #a29b8d;
+    --jm-accent: #85b8d3;
+    --jm-accent-contrast: #0e2431;
+    --jm-border: #34383f;
+    --jm-positive: #8ac29c;
+    --jm-negative: #dd9182;
+
+    /* Same eight hues, stepped for the dark surface (not a separate
+     * palette) — see the light-mode block above for the shared note. */
+    --jm-chart-1: #3987e5;
+    --jm-chart-2: #199e70;
+    --jm-chart-3: #c98500;
+    --jm-chart-4: #008300;
+    --jm-chart-5: #9085e9;
+    --jm-chart-6: #e66767;
+    --jm-chart-7: #d55181;
+    --jm-chart-8: #d95926;
+
+    --jm-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+    --jm-shadow-md: 0 1px 2px rgba(0, 0, 0, 0.35),
+      0 8px 24px rgba(0, 0, 0, 0.35);
+  }
+}
+
+/* ---- explicit theme attribute: wins over the media query ---- */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --jm-bg: #16181b;
+  --jm-surface: #1e2126;
+  --jm-text: #e9e5dc;
+  --jm-muted: #a29b8d;
+  --jm-accent: #85b8d3;
+  --jm-accent-contrast: #0e2431;
+  --jm-border: #34383f;
+  --jm-positive: #8ac29c;
+  --jm-negative: #dd9182;
+
+  --jm-chart-1: #3987e5;
+  --jm-chart-2: #199e70;
+  --jm-chart-3: #c98500;
+  --jm-chart-4: #008300;
+  --jm-chart-5: #9085e9;
+  --jm-chart-6: #e66767;
+  --jm-chart-7: #d55181;
+  --jm-chart-8: #d95926;
+
+  --jm-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --jm-shadow-md: 0 1px 2px rgba(0, 0, 0, 0.35),
+    0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  --jm-bg: #faf9f7;
+  --jm-surface: #ffffff;
+  --jm-text: #262521;
+  --jm-muted: #6b6459;
+  --jm-accent: #17597a;
+  --jm-accent-contrast: #ffffff;
+  --jm-border: #e4e0d8;
+  --jm-positive: #2f6b46;
+  --jm-negative: #a63d33;
+
+  --jm-chart-1: #2a78d6;
+  --jm-chart-2: #1baf7a;
+  --jm-chart-3: #eda100;
+  --jm-chart-4: #008300;
+  --jm-chart-5: #4a3aa7;
+  --jm-chart-6: #e34948;
+  --jm-chart-7: #e87ba4;
+  --jm-chart-8: #eb6834;
+
+  --jm-shadow-sm: 0 1px 2px rgba(31, 27, 20, 0.05);
+  --jm-shadow-md: 0 1px 2px rgba(31, 27, 20, 0.05),
+    0 6px 18px rgba(31, 27, 20, 0.06);
+}
+
+/* jimemo base
+ *
+ * Reset, document defaults, layout container, prose typography, focus,
+ * print. Everything reads from tokens.css.
+ *
+ * Convention: markdown-rendered slots go inside a `.jm-prose` wrapper;
+ * toolkit components are SIBLINGS of prose blocks, never children, so
+ * prose element selectors cannot leak into component internals.
+ */
+
+/* ---- reset ---- */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+* {
+  margin: 0;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+img,
+picture,
+svg,
+video {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+table {
+  border-collapse: collapse;
+  border-spacing: 0;
+}
+
+input,
+button,
+textarea,
+select {
+  font: inherit;
+}
+
+/* ---- document ---- */
+
+body {
+  background: var(--jm-bg);
+  color: var(--jm-text);
+  font-family: var(--jm-font-prose);
+  font-size: var(--jm-text-md);
+  line-height: var(--jm-leading-body);
+  font-kerning: normal;
+  overflow-wrap: break-word;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--jm-accent) 22%, transparent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--jm-accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+
+/* ---- layout ---- */
+
+.jm-container {
+  max-width: var(--jm-content-max);
+  margin-inline: auto;
+  padding-inline: var(--jm-space-5);
+  padding-block: var(--jm-space-7) var(--jm-space-8);
+}
+
+.jm-container--wide {
+  max-width: var(--jm-content-wide);
+}
+
+.jm-footer {
+  max-width: var(--jm-content-max);
+  margin-inline: auto;
+  padding-inline: var(--jm-space-5);
+  padding-block-end: var(--jm-space-7);
+  font-family: var(--jm-font-ui);
+  font-size: var(--jm-text-xs);
+  letter-spacing: 0.04em;
+  color: var(--jm-muted);
+}
+
+/* A wide page's footer shares the wide column's left edge. */
+.jm-footer--wide {
+  max-width: var(--jm-content-wide);
+}
+
+.jm-footer:empty {
+  display: none;
+}
+
+/* ---- prose typography ---- */
+
+.jm-prose {
+  font-family: var(--jm-font-prose);
+}
+
+.jm-prose h1,
+.jm-prose h2,
+.jm-prose h3 {
+  font-weight: 400;
+  line-height: var(--jm-leading-tight);
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+.jm-prose h1 {
+  font-size: var(--jm-text-2xl);
+  margin-block: var(--jm-space-7) var(--jm-space-4);
+}
+
+/* Hairline above each section: quiet structure between h2 blocks. */
+.jm-prose h2 {
+  font-size: var(--jm-text-xl);
+  margin-block: var(--jm-space-7) var(--jm-space-4);
+  padding-block-start: var(--jm-space-5);
+  border-block-start: 1px solid var(--jm-border);
+}
+
+.jm-prose > h1:first-child,
+.jm-prose > h2:first-child,
+.jm-prose > h3:first-child {
+  margin-block-start: 0;
+}
+
+.jm-prose > h2:first-child {
+  padding-block-start: 0;
+  border-block-start: 0;
+}
+
+.jm-prose h3 {
+  font-size: var(--jm-text-lg);
+  font-weight: 600;
+  margin-block: var(--jm-space-6) var(--jm-space-3);
+}
+
+/* At h4 the apparatus voice enters the prose. */
+.jm-prose h4 {
+  font-family: var(--jm-font-ui);
+  font-size: var(--jm-text-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: var(--jm-tracking-caps);
+  color: var(--jm-muted);
+  margin-block: var(--jm-space-5) var(--jm-space-2);
+}
+
+.jm-prose p {
+  margin-block: var(--jm-space-4);
+}
+
+.jm-prose a {
+  color: var(--jm-accent);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+  text-decoration-color: color-mix(in srgb, var(--jm-accent) 45%, transparent);
+  transition: text-decoration-color 0.15s ease;
+}
+
+.jm-prose a:hover {
+  text-decoration-color: currentColor;
+}
+
+.jm-prose ul,
+.jm-prose ol {
+  margin-block: var(--jm-space-4);
+  padding-inline-start: 1.4em;
+}
+
+.jm-prose li {
+  margin-block: var(--jm-space-1);
+}
+
+.jm-prose li::marker {
+  color: var(--jm-muted);
+}
+
+.jm-prose blockquote {
+  margin-block: var(--jm-space-5);
+  margin-inline: 0;
+  padding-inline-start: var(--jm-space-5);
+  border-inline-start: 2px solid var(--jm-accent);
+  font-style: italic;
+}
+
+.jm-prose blockquote cite {
+  display: block;
+  margin-block-start: var(--jm-space-2);
+  font-family: var(--jm-font-ui);
+  font-style: normal;
+  font-size: var(--jm-text-sm);
+  color: var(--jm-muted);
+}
+
+.jm-prose code {
+  font-family: var(--jm-font-mono);
+  font-size: 0.875em;
+  background: rgba(127, 127, 127, 0.12);
+  background: color-mix(in srgb, var(--jm-text) 7%, transparent);
+  padding: 0.1em 0.35em;
+  border-radius: var(--jm-radius-sm);
+}
+
+.jm-prose pre {
+  margin-block: var(--jm-space-5);
+  padding: var(--jm-space-4) var(--jm-space-5);
+  background: var(--jm-surface);
+  border: 1px solid var(--jm-border);
+  border-radius: var(--jm-radius-md);
+  font-family: var(--jm-font-mono);
+  font-size: var(--jm-text-sm);
+  line-height: 1.55;
+  overflow-x: auto;
+}
+
+.jm-prose pre code {
+  background: none;
+  padding: 0;
+  border-radius: 0;
+  font-size: inherit;
+}
+
+/* Booktable: heavy rule above, hairline rows — for raw markdown tables.
+ * (Structured data should use the data-table component instead.) */
+.jm-prose table {
+  width: 100%;
+  margin-block: var(--jm-space-5);
+  border-block-start: 2px solid var(--jm-text);
+  font-size: var(--jm-text-sm);
+}
+
+.jm-prose th {
+  font-family: var(--jm-font-ui);
+  font-size: var(--jm-text-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: var(--jm-tracking-caps);
+  color: var(--jm-muted);
+  text-align: start;
+  padding: var(--jm-space-2) var(--jm-space-3);
+  border-block-end: 1px solid var(--jm-text);
+}
+
+.jm-prose td {
+  padding: var(--jm-space-2) var(--jm-space-3);
+  border-block-end: 1px solid var(--jm-border);
+}
+
+.jm-prose th:first-child,
+.jm-prose td:first-child {
+  padding-inline-start: 0;
+}
+
+.jm-prose th:last-child,
+.jm-prose td:last-child {
+  padding-inline-end: 0;
+}
+
+/* A markdown table sits in its own scroll box (content.py wraps each
+ * one), so a table wider than the screen scrolls there instead of
+ * widening the page -- on a phone that made the browser zoom out until
+ * every line of prose was too small to read (jimemo#s3e6). */
+.jm-prose__table-scroll {
+  overflow-x: auto;
+  /* The table's block margin moves here: margins inside a scroll box no
+   * longer collapse with the paragraphs around it, so leaving it on the
+   * table would widen the gaps on every screen. */
+  margin-block: var(--jm-space-5);
+}
+
+.jm-prose__table-scroll > table {
+  margin-block: 0;
+}
+
+/* Paper cannot scroll: print the table whole, as data-table.css does. */
+@media print {
+  .jm-prose__table-scroll {
+    overflow-x: visible;
+  }
+}
+
+/* Section break: a short rule, not a full-width divider. */
+.jm-prose hr {
+  border: 0;
+  width: 4rem;
+  height: 1px;
+  background: var(--jm-border);
+  margin-block: var(--jm-space-7);
+  margin-inline: auto;
+}
+
+.jm-prose img {
+  border-radius: var(--jm-radius-sm);
+  margin-block: var(--jm-space-5);
+}
+
+.jm-prose figure {
+  margin-block: var(--jm-space-5);
+}
+
+.jm-prose figcaption {
+  font-family: var(--jm-font-ui);
+  font-size: var(--jm-text-sm);
+  color: var(--jm-muted);
+  margin-block-start: var(--jm-space-2);
+}
+
+.jm-prose strong {
+  font-weight: 700;
+}
+
+/* ---- print ---- */
+
+@media print {
+  /* Paper decides the theme: force light tokens whatever the screen said.
+   * All three selectors must be listed explicitly: :root[data-theme="light"]
+   * and :root[data-theme="dark"] both carry higher specificity (0,2,0) than
+   * plain :root (0,1,0), so without listing them here too, tokens.css's own
+   * [data-theme] override rules would beat this block for a pinned page
+   * even though this rule comes later in source order — specificity wins
+   * ties before source order does. This block is duplicated verbatim in
+   * toolkit/print-force.css, which the renderer always re-appends last
+   * (after any theme file) so a theme's own :root rule can never win the
+   * print cascade either; keep both copies in sync. */
+  :root,
+  :root[data-theme="dark"],
+  :root[data-theme="light"] {
+    color-scheme: light;
+
+    --jm-bg: #ffffff;
+    --jm-surface: #ffffff;
+    --jm-text: #1c1a17;
+    --jm-muted: #57524a;
+    --jm-accent: #17597a;
+    --jm-accent-contrast: #ffffff;
+    --jm-border: #c9c4bb;
+    --jm-positive: #2f6b46;
+    --jm-negative: #a63d33;
+
+    --jm-shadow-sm: none;
+    --jm-shadow-md: none;
+  }
+
+  @page {
+    margin: 18mm 16mm;
+  }
+
+  body {
+    background: #ffffff;
+  }
+
+  .jm-container {
+    max-width: none;
+    padding: 0;
+  }
+
+  .jm-footer {
+    max-width: none;
+    padding-inline: 0;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    break-after: avoid;
+  }
+
+  .jm-prose pre {
+    white-space: pre-wrap;
+    overflow-x: visible;
+  }
+}
+
+/* page-header — the masthead of every jimemo page.
+ * Signature: a short indigo bar above the kicker, serif title,
+ * apparatus meta row, hairline rule below. */
+
+.jm-page-header {
+  margin-block-end: var(--jm-space-7);
+  padding-block-end: var(--jm-space-5);
+  border-block-end: 1px solid var(--jm-border);
+}
+
+.jm-page-header::before {
+  content: "";
+  display: block;
+  width: 2.75rem;
+  height: 3px;
+  border-radius: 1.5px;
+  background: var(--jm-accent);
+  margin-block-end: var(--jm-space-4);
+}
+
+.jm-page-header__kicker {
+  font-family: var(--jm-font-ui);
+  font-size: var(--jm-text-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: var(--jm-tracking-caps);
+  color: var(--jm-accent);
+  margin-block-end: var(--jm-space-2);
+}
+
+.jm-page-header__title {
+  font-family: var(--jm-font-prose);
+  font-size: var(--jm-text-3xl);
+  font-weight: 400;
+  line-height: var(--jm-leading-tight);
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+.jm-page-header__subtitle {
+  margin-block-start: var(--jm-space-3);
+  font-size: var(--jm-text-lg);
+  line-height: var(--jm-leading-snug);
+  font-style: italic;
+  color: var(--jm-muted);
+  text-wrap: balance;
+}
+
+.jm-page-header__meta {
+  margin-block-start: var(--jm-space-4);
+  font-family: var(--jm-font-ui);
+  font-size: var(--jm-text-sm);
+  color: var(--jm-muted);
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--jm-space-2);
+  row-gap: var(--jm-space-1);
+}
+
+.jm-page-header__meta-item + .jm-page-header__meta-item::before {
+  content: "\00B7"; /* interpunct */
+  margin-inline-end: var(--jm-space-2);
+  opacity: 0.55;
+}
+
+@media (max-width: 480px) {
+  .jm-page-header__title {
+    font-size: var(--jm-text-2xl);
+  }
+}
+
+/* meta-pills — a mono chip row for a masthead's operational facts
+ * (host, uptime, version, last deploy). Quieter than badges: muted
+ * text, one hairline border, no tone roles — these are facts, not
+ * judgments. */
+
+.jm-meta-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--jm-space-2);
+  margin-block: var(--jm-space-3) 0;
+}
+
+.jm-meta-pill {
+  font-family: var(--jm-font-mono);
+  font-size: var(--jm-text-xs);
+  color: var(--jm-muted);
+  background: var(--jm-surface);
+  border: 1px solid var(--jm-border);
+  border-radius: 999px;
+  padding: var(--jm-space-1) var(--jm-space-3);
+  white-space: nowrap;
+}
+
+/* board-section — one titled region of an ops board: a hairline-ruled
+ * heading in the prose sections' apparatus voice (same treatment as
+ * .jm-prose h2, restated here because prose selectors are deliberately
+ * scoped and cannot leak into components), and an optional one-line
+ * note under it. */
+
+.jm-board-section__heading {
+  font-family: var(--jm-font-prose);
+  font-size: var(--jm-text-xl);
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+  line-height: var(--jm-leading-tight);
+  margin-block: var(--jm-space-7) var(--jm-space-4);
+  padding-block-start: var(--jm-space-5);
+  border-block-start: 1px solid var(--jm-border);
+  break-after: avoid;
+}
+
+.jm-board-section:first-of-type .jm-board-section__heading {
+  margin-block-start: var(--jm-space-6);
+}
+
+.jm-board-section__note {
+  margin: 0;
+  font-size: var(--jm-text-sm);
+  color: var(--jm-muted);
+  line-height: var(--jm-leading-snug);
+  max-width: 65ch;
+}
+
+/* date-rail — dated items on one shared span from today (left edge) to
+ * an event (right edge). Each item is a lane: its date, label and owner
+ * at the left, a track at the right with a mark placed by the inline
+ * custom property --at (0-100%, computed by the template). The axis
+ * above the lanes names both ends and carries month ticks. An item
+ * before today pins to the left edge (--overdue for a task, --past for
+ * a milestone); one after the event pins to the right edge (--after).
+ * On a phone the label sits above its track. */
+
+.jm-rail__axis,
+.jm-rail__lane {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--jm-space-1) var(--jm-space-4);
+}
+
+@media (min-width: 700px) {
+  .jm-rail__axis,
+  .jm-rail__lane {
+    grid-template-columns: minmax(14rem, 22rem) 1fr;
+    align-items: center;
+  }
+}
+
+.jm-rail__axis {
+  position: relative;
+  font-family: var(--jm-font-ui);
+  font-size: var(--jm-text-xs);
+  text-transform: uppercase;
+  letter-spacing: var(--jm-tracking-caps);
+  color: var(--jm-muted);
+  margin-block-end: var(--jm-space-2);
+}
+
+.jm-rail__end {
+  margin: 0;
+}
+
+.jm-rail__end-label {
+  font-weight: 700;
+  color: var(--jm-text);
+}
+
+.jm-rail__end--event {
+  color: var(--jm-accent);
+}
+
+@media (min-width: 700px) {
+  /* Today heads the label column; the event sits at the track's right
+   * end, the ticks between them on the track. */
+  .jm-rail__end--today { grid-column: 1; grid-row: 1; }
+  .jm-rail__ticks { grid-column: 2; grid-row: 1; }
+  .jm-rail__end--event {
+    grid-column: 2;
+    grid-row: 2;
+    justify-self: end;
+  }
+}
+
+.jm-rail__ticks {
+  position: relative;
+  height: 1.4em;
+  border-block-end: 1px solid var(--jm-border);
+}
+
+.jm-rail__tick {
+  position: absolute;
+  inset-inline-start: var(--at);
+  inset-block-end: 0;
+  padding-inline-start: 3px;
+  border-inline-start: 1px solid var(--jm-border);
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.jm-rail__lanes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.jm-rail__lane {
+  padding-block: var(--jm-space-2);
+  border-block-end: 1px solid var(--jm-border);
+  break-inside: avoid;
+}
+
+.jm-rail__label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--jm-space-2);
+  min-width: 0;
+  line-height: var(--jm-leading-snug);
+}
+
+.jm-rail__date,
+.jm-rail__who,
+.jm-rail__flag,
+.jm-rail__id {
+  font-family: var(--jm-font-ui);
+  font-size: var(--jm-text-xs);
+  text-transform: uppercase;
+  letter-spacing: var(--jm-tracking-caps);
+  color: var(--jm-muted);
+}
+
+.jm-rail__date {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.jm-rail__what {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-family: var(--jm-font-prose);
+}
+
+.jm-rail__flag {
+  color: var(--jm-negative);
+  font-weight: 700;
+}
+
+.jm-rail__lane--after .jm-rail__flag {
+  color: var(--jm-muted);
+}
+
+/* The track: a hairline across the span; the mark sits on it. */
+.jm-rail__track {
+  position: relative;
+  height: 14px;
+}
+
+.jm-rail__track::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  inset-block-start: 50%;
+  border-block-start: 1px solid var(--jm-border);
+}
+
+.jm-rail__mark {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: var(--at);
+  width: 10px;
+  height: 10px;
+  translate: -50% -50%;
+  background: var(--jm-bg);
+  border: 2px solid var(--jm-muted);
+  border-radius: 50%;
+}
+
+.jm-rail__lane--milestone .jm-rail__mark {
+  border-radius: 0;
+  rotate: 45deg;
+  background: var(--jm-text);
+  border-color: var(--jm-text);
+}
+
+.jm-rail__lane--event .jm-rail__mark {
+  width: 14px;
+  height: 14px;
+  border-radius: 0;
+  background: var(--jm-accent);
+  border-color: var(--jm-accent);
+}
+
+.jm-rail__lane--event .jm-rail__what {
+  font-weight: 700;
+  color: var(--jm-accent);
+}
+
+.jm-rail__lane--overdue .jm-rail__mark {
+  background: var(--jm-negative);
+  border-color: var(--jm-negative);
+}
+
+.jm-rail__lane--past .jm-rail__mark,
+.jm-rail__lane--after .jm-rail__mark {
+  background: var(--jm-bg);
+  border-style: dashed;
+}
+
+/* dep-graph — a static SVG graph of tasks that wait on other tasks,
+ * laid out by the template in columns: a blocker sits left of what it
+ * holds up, and each arrow runs from a blocker to its dependent. The
+ * SVG's paint comes from these rules, so themes and dark mode reach it.
+ * The SVG scales down to the column; under 700px it keeps its natural
+ * size and the frame scrolls sideways, since scaled-down labels would
+ * be unreadable. A list under it says the same in words. */
+
+.jm-depgraph__frame {
+  overflow-x: auto;
+  margin-block: var(--jm-space-3);
+}
+
+.jm-depgraph__svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+@media screen and (max-width: 699px) {
+  .jm-depgraph__svg { max-width: none; }
+}
+
+.jm-depgraph__edge {
+  fill: none;
+  stroke: var(--jm-muted);
+  stroke-width: 1.25;
+}
+
+.jm-depgraph__arrow {
+  fill: var(--jm-muted);
+}
+
+.jm-depgraph__box {
+  fill: var(--jm-surface);
+  stroke: var(--jm-border);
+  stroke-width: 1;
+}
+
+.jm-depgraph__node--blocker .jm-depgraph__box {
+  stroke: var(--jm-accent);
+  stroke-width: 1.5;
+}
+
+.jm-depgraph__node--overdue .jm-depgraph__box {
+  stroke: var(--jm-negative);
+  stroke-width: 2;
+}
+
+.jm-depgraph__meta,
+.jm-depgraph__due {
+  font-family: var(--jm-font-ui);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  fill: var(--jm-muted);
+}
+
+.jm-depgraph__node--overdue .jm-depgraph__due {
+  fill: var(--jm-negative);
+}
+
+.jm-depgraph__title {
+  font-family: var(--jm-font-prose);
+  font-size: 13px;
+  fill: var(--jm-text);
+}
+
+.jm-depgraph__list {
+  margin: var(--jm-space-3) 0 0;
+  padding-inline-start: var(--jm-space-5);
+  font-size: var(--jm-text-sm);
+  line-height: var(--jm-leading-snug);
+  color: var(--jm-muted);
+}
+
+.jm-depgraph__list strong {
+  color: var(--jm-text);
+  font-weight: 600;
+}
+
+@media print {
+  .jm-depgraph__frame { overflow: visible; }
+  .jm-depgraph { break-inside: avoid; }
+}
+
+/* owner-tasks — open tasks grouped under the person who owns them: a
+ * grid of owner columns, each a name, an optional role and its tasks
+ * in due order. A task's id and due date speak in the apparatus voice;
+ * an overdue due date turns bengara, and a blocked task names what it
+ * waits on. */
+
+.jm-owners__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+  gap: var(--jm-space-4);
+}
+
+.jm-owner {
+  background: var(--jm-surface);
+  border: 1px solid var(--jm-border);
+  border-radius: var(--jm-radius-sm);
+  padding: var(--jm-space-3) var(--jm-space-4);
+  break-inside: avoid;
+}
+
+.jm-owner__name {
+  margin: 0;
+  font-family: var(--jm-font-prose);
+  font-size: var(--jm-text-md);
+  font-weight: 700;
+  line-height: var(--jm-leading-snug);
+}
+
+.jm-owner__role {
+  margin: 0;
+  font-family: var(--jm-font-ui);
+  font-size: var(--jm-text-xs);
+  text-transform: uppercase;
+  letter-spacing: var(--jm-tracking-caps);
+  color: var(--jm-muted);
+}
+
+.jm-owner__tasks {
+  list-style: none;
+  margin: var(--jm-space-2) 0 0;
+  padding: 0;
+}
+
+.jm-owner__task {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--jm-space-2);
+  padding-block: var(--jm-space-2);
+  border-block-start: 1px solid var(--jm-border);
+  line-height: var(--jm-leading-snug);
+}
+
+.jm-owner__id,
+.jm-owner__due,
+.jm-owner__waits {
+  font-family: var(--jm-font-ui);
+  font-size: var(--jm-text-xs);
+  text-transform: uppercase;
+  letter-spacing: var(--jm-tracking-caps);
+  color: var(--jm-muted);
+}
+
+.jm-owner__title {
+  flex: 1 1 10rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.jm-owner__due,
+.jm-owner__waits {
+  flex-basis: 100%;
+}
+
+.jm-owner__task--overdue .jm-owner__due {
+  color: var(--jm-negative);
+  font-weight: 700;
+}
+
+.jm-owner__task--blocked .jm-owner__waits {
+  color: var(--jm-accent);
+}
+
+/* jimemo print-force — verbatim duplicate of base.css's @media print
+ * block. jimemo.inline.assemble_css() always re-appends this file's
+ * content LAST, after components and after any theme file, so this is
+ * guaranteed to be the final source-order occurrence of these rules.
+ *
+ * Why a duplicate file instead of just relying on base.css: a theme
+ * file (toolkit/themes/<name>.css) is free to redefine `:root { ... }`
+ * with no @media guard, at the same specificity (0,1,0) as this
+ * block's plain `:root` selector. CSS breaks specificity ties by
+ * source order, and assembly order is tokens -> base -> components ->
+ * theme, so an unguarded theme :root rule would come after (and beat)
+ * base.css's print block, silently leaking screen colors/shadows into
+ * print output. Re-appending this file after the theme restores the
+ * intended source-order win for the print force.
+ *
+ * base.css keeps its own copy so it still prints correctly when used
+ * standalone (tokens.css + base.css + components, no assemble_css
+ * pipeline). Keep both copies in sync — same selectors, same values.
+ */
+
+@media print {
+  /* Paper decides the theme: force light tokens whatever the screen said.
+   * All three selectors must be listed explicitly: :root[data-theme="light"]
+   * and :root[data-theme="dark"] both carry higher specificity (0,2,0) than
+   * plain :root (0,1,0), so without listing them here too, tokens.css's own
+   * [data-theme] override rules would beat this block for a pinned page
+   * even though this rule comes later in source order — specificity wins
+   * ties before source order does. */
+  :root,
+  :root[data-theme="dark"],
+  :root[data-theme="light"] {
+    color-scheme: light;
+
+    --jm-bg: #ffffff;
+    --jm-surface: #ffffff;
+    --jm-text: #1c1a17;
+    --jm-muted: #57524a;
+    --jm-accent: #17597a;
+    --jm-accent-contrast: #ffffff;
+    --jm-border: #c9c4bb;
+    --jm-positive: #2f6b46;
+    --jm-negative: #a63d33;
+
+    --jm-shadow-sm: none;
+    --jm-shadow-md: none;
+  }
+
+  @page {
+    margin: 18mm 16mm;
+  }
+
+  body {
+    background: #ffffff;
+  }
+
+  .jm-container {
+    max-width: none;
+    padding: 0;
+  }
+
+  .jm-footer {
+    max-width: none;
+    padding-inline: 0;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    break-after: avoid;
+  }
+
+  .jm-prose pre {
+    white-space: pre-wrap;
+    overflow-x: visible;
+  }
+}
+
+</style>
+
+</head>
+<body>
+<main class="jm-container jm-container--wide">
+<header class="jm-page-header">
+  <p class="jm-page-header__kicker">Tracker</p>
+  <h1 class="jm-page-header__title">Lindenfeld Neighbourhood Science Fair</h1>
+  <p class="jm-page-header__subtitle">46 days to 2027-04-17</p>
+  
+</header>
+
+
+<p class="jm-meta-pills"><span class="jm-meta-pill">open: 12</span><span class="jm-meta-pill">blocked: 5</span><span class="jm-meta-pill">overdue: 2</span></p>
+<section class="jm-rail">
+<h2 class="jm-board-section__heading">Today to the event</h2>
+<div class="jm-rail__axis">
+  <p class="jm-rail__end jm-rail__end--today"><span class="jm-rail__end-label">Today</span> 2027-03-02</p>
+  <div class="jm-rail__ticks" aria-hidden="true"><span class="jm-rail__tick" style="--at: 65.2%">Apr</span></div>
+  <p class="jm-rail__end jm-rail__end--event"><span class="jm-rail__end-label">Event</span> 2027-04-17 · 46 days away</p>
+</div>
+<ol class="jm-rail__lanes">
+<li class="jm-rail__lane jm-rail__lane--task jm-rail__lane--overdue">
+  <div class="jm-rail__label">
+    <span class="jm-rail__date">2027-02-26</span>
+    <span class="jm-rail__what"><span class="jm-rail__id">t1</span> Sign the school gym hire agreement</span><span class="jm-rail__who">Tobi Achterberg</span><span class="jm-rail__flag">overdue</span>
+  </div>
+  <div class="jm-rail__track"><span class="jm-rail__mark" style="--at: 0.0%"></span></div>
+</li>
+<li class="jm-rail__lane jm-rail__lane--task jm-rail__lane--overdue">
+  <div class="jm-rail__label">
+    <span class="jm-rail__date">2027-03-01</span>
+    <span class="jm-rail__what"><span class="jm-rail__id">t9</span> Book two volunteers per hall entrance</span><span class="jm-rail__who">Oskar Lindqvist-Ferro</span><span class="jm-rail__flag">overdue</span>
+  </div>
+  <div class="jm-rail__track"><span class="jm-rail__mark" style="--at: 0.0%"></span></div>
+</li>
+<li class="jm-rail__lane jm-rail__lane--task">
+  <div class="jm-rail__label">
+    <span class="jm-rail__date">2027-03-08</span>
+    <span class="jm-rail__what"><span class="jm-rail__id">t3</span> Open student registration</span><span class="jm-rail__who">Maren Holloway</span>
+  </div>
+  <div class="jm-rail__track"><span class="jm-rail__mark" style="--at: 13.0%"></span></div>
+</li>
+<li class="jm-rail__lane jm-rail__lane--task">
+  <div class="jm-rail__label">
+    <span class="jm-rail__date">2027-03-12</span>
+    <span class="jm-rail__what"><span class="jm-rail__id">t2</span> Confirm table and power plan with the caretaker</span><span class="jm-rail__who">Tobi Achterberg</span>
+  </div>
+  <div class="jm-rail__track"><span class="jm-rail__mark" style="--at: 21.7%"></span></div>
+</li>
+<li class="jm-rail__lane jm-rail__lane--milestone">
+  <div class="jm-rail__label">
+    <span class="jm-rail__date">2027-03-15</span>
+    <span class="jm-rail__what">Registration closes</span>
+  </div>
+  <div class="jm-rail__track"><span class="jm-rail__mark" style="--at: 28.3%"></span></div>
+</li>
+<li class="jm-rail__lane jm-rail__lane--task">
+  <div class="jm-rail__label">
+    <span class="jm-rail__date">2027-03-19</span>
+    <span class="jm-rail__what"><span class="jm-rail__id">t4</span> Recruit twelve judges</span><span class="jm-rail__who">Priya Velasco</span>
+  </div>
+  <div class="jm-rail__track"><span class="jm-rail__mark" style="--at: 37.0%"></span></div>
+</li>
+<li class="jm-rail__lane jm-rail__lane--task">
+  <div class="jm-rail__label">
+    <span class="jm-rail__date">2027-03-26</span>
+    <span class="jm-rail__what"><span class="jm-rail__id">t5</span> Publish the judging rubric</span><span class="jm-rail__who">Priya Velasco</span>
+  </div>
+  <div class="jm-rail__track"><span class="jm-rail__mark" style="--at: 52.2%"></span></div>
+</li>
+<li class="jm-rail__lane jm-rail__lane--task">
+  <div class="jm-rail__label">
+    <span class="jm-rail__date">2027-03-30</span>
+    <span class="jm-rail__what"><span class="jm-rail__id">t10</span> Order ribbons and certificates</span><span class="jm-rail__who">Maren Holloway</span>
+  </div>
+  <div class="jm-rail__track"><span class="jm-rail__mark" style="--at: 60.9%"></span></div>
+</li>
+<li class="jm-rail__lane jm-rail__lane--task">
+  <div class="jm-rail__label">
+    <span class="jm-rail__date">2027-04-02</span>
+    <span class="jm-rail__what"><span class="jm-rail__id">t7</span> Draw the floor plan with booth numbers</span><span class="jm-rail__who">Tobi Achterberg</span>
+  </div>
+  <div class="jm-rail__track"><span class="jm-rail__mark" style="--at: 67.4%"></span></div>
+</li>
+<li class="jm-rail__lane jm-rail__lane--task">
+  <div class="jm-rail__label">
+    <span class="jm-rail__date">2027-04-05</span>
+    <span class="jm-rail__what"><span class="jm-rail__id">t6</span> Assign judges to project categories</span><span class="jm-rail__who">Priya Velasco</span>
+  </div>
+  <div class="jm-rail__track"><span class="jm-rail__mark" style="--at: 73.9%"></span></div>
+</li>
+<li class="jm-rail__lane jm-rail__lane--task">
+  <div class="jm-rail__label">
+    <span class="jm-rail__date">2027-04-09</span>
+    <span class="jm-rail__what"><span class="jm-rail__id">t8</span> Print signage and booth cards</span><span class="jm-rail__who">Oskar Lindqvist-Ferro</span>
+  </div>
+  <div class="jm-rail__track"><span class="jm-rail__mark" style="--at: 82.6%"></span></div>
+</li>
+<li class="jm-rail__lane jm-rail__lane--milestone">
+  <div class="jm-rail__label">
+    <span class="jm-rail__date">2027-04-12</span>
+    <span class="jm-rail__what">Set-up walkthrough</span>
+  </div>
+  <div class="jm-rail__track"><span class="jm-rail__mark" style="--at: 89.1%"></span></div>
+</li>
+<li class="jm-rail__lane jm-rail__lane--event">
+  <div class="jm-rail__label">
+    <span class="jm-rail__date">2027-04-17</span>
+    <span class="jm-rail__what">Lindenfeld Neighbourhood Science Fair</span>
+  </div>
+  <div class="jm-rail__track"><span class="jm-rail__mark" style="--at: 100.0%"></span></div>
+</li>
+<li class="jm-rail__lane jm-rail__lane--task jm-rail__lane--after">
+  <div class="jm-rail__label">
+    <span class="jm-rail__date">2027-04-24</span>
+    <span class="jm-rail__what"><span class="jm-rail__id">t12</span> Send thank-you notes to judges</span><span class="jm-rail__who">Priya Velasco</span><span class="jm-rail__flag">after the event</span>
+  </div>
+  <div class="jm-rail__track"><span class="jm-rail__mark" style="--at: 100.0%"></span></div>
+</li>
+</ol>
+
+</section><section class="jm-depgraph">
+<h2 class="jm-board-section__heading">What waits on what</h2>
+<div class="jm-depgraph__frame">
+<svg class="jm-depgraph__svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1016 236" width="1016" height="236" role="img" aria-label="Dependency graph: each arrow runs from a task to the task that waits on it.">
+<path class="jm-depgraph__edge" d="M 216 40 C 243 40, 243 40, 270 40"/>
+<path class="jm-depgraph__arrow" d="M 270 40 l -7 -4 v 8 z"/>
+<path class="jm-depgraph__edge" d="M 216 196 C 243 196, 243 118, 270 118"/>
+<path class="jm-depgraph__arrow" d="M 270 118 l -7 -4 v 8 z"/>
+<path class="jm-depgraph__edge" d="M 216 196 C 243 196, 243 196, 270 196"/>
+<path class="jm-depgraph__arrow" d="M 270 196 l -7 -4 v 8 z"/>
+<path class="jm-depgraph__edge" d="M 216 118 C 243 118, 243 196, 270 196"/>
+<path class="jm-depgraph__arrow" d="M 270 196 l -7 -4 v 8 z"/>
+<path class="jm-depgraph__edge" d="M 480 40 C 507 40, 507 40, 534 40"/>
+<path class="jm-depgraph__arrow" d="M 534 40 l -7 -4 v 8 z"/>
+<path class="jm-depgraph__edge" d="M 216 118 C 375 118, 375 40, 534 40"/>
+<path class="jm-depgraph__arrow" d="M 534 40 l -7 -4 v 8 z"/>
+<path class="jm-depgraph__edge" d="M 744 40 C 771 40, 771 40, 798 40"/>
+<path class="jm-depgraph__arrow" d="M 798 40 l -7 -4 v 8 z"/>
+<g class="jm-depgraph__node jm-depgraph__node--blocker jm-depgraph__node--overdue" transform="translate(8 8)">
+<title>t1 Sign the school gym hire agreement — Tobi Achterberg, due 2027-02-26</title>
+<rect class="jm-depgraph__box" width="208" height="64" rx="3"/>
+<text class="jm-depgraph__meta" x="10" y="18">t1 · Tobi Achterberg</text>
+<text class="jm-depgraph__title" x="10" y="37">Sign the school gym hire a…</text>
+<text class="jm-depgraph__due" x="10" y="54">due 2027-02-26 · overdue</text>
+</g>
+<g class="jm-depgraph__node jm-depgraph__node--blocked" transform="translate(272 8)">
+<title>t2 Confirm table and power plan with the caretaker — Tobi Achterberg, due 2027-03-12</title>
+<rect class="jm-depgraph__box" width="208" height="64" rx="3"/>
+<text class="jm-depgraph__meta" x="10" y="18">t2 · Tobi Achterberg</text>
+<text class="jm-depgraph__title" x="10" y="37">Confirm table and power pl…</text>
+<text class="jm-depgraph__due" x="10" y="54">due 2027-03-12</text>
+</g>
+<g class="jm-depgraph__node jm-depgraph__node--blocker" transform="translate(8 86)">
+<title>t3 Open student registration — Maren Holloway, due 2027-03-08</title>
+<rect class="jm-depgraph__box" width="208" height="64" rx="3"/>
+<text class="jm-depgraph__meta" x="10" y="18">t3 · Maren Holloway</text>
+<text class="jm-depgraph__title" x="10" y="37">Open student registration</text>
+<text class="jm-depgraph__due" x="10" y="54">due 2027-03-08</text>
+</g>
+<g class="jm-depgraph__node jm-depgraph__node--blocker" transform="translate(8 164)">
+<title>t4 Recruit twelve judges — Priya Velasco, due 2027-03-19</title>
+<rect class="jm-depgraph__box" width="208" height="64" rx="3"/>
+<text class="jm-depgraph__meta" x="10" y="18">t4 · Priya Velasco</text>
+<text class="jm-depgraph__title" x="10" y="37">Recruit twelve judges</text>
+<text class="jm-depgraph__due" x="10" y="54">due 2027-03-19</text>
+</g>
+<g class="jm-depgraph__node jm-depgraph__node--blocked" transform="translate(272 86)">
+<title>t5 Publish the judging rubric — Priya Velasco, due 2027-03-26</title>
+<rect class="jm-depgraph__box" width="208" height="64" rx="3"/>
+<text class="jm-depgraph__meta" x="10" y="18">t5 · Priya Velasco</text>
+<text class="jm-depgraph__title" x="10" y="37">Publish the judging rubric</text>
+<text class="jm-depgraph__due" x="10" y="54">due 2027-03-26</text>
+</g>
+<g class="jm-depgraph__node jm-depgraph__node--blocked" transform="translate(272 164)">
+<title>t6 Assign judges to project categories — Priya Velasco, due 2027-04-05</title>
+<rect class="jm-depgraph__box" width="208" height="64" rx="3"/>
+<text class="jm-depgraph__meta" x="10" y="18">t6 · Priya Velasco</text>
+<text class="jm-depgraph__title" x="10" y="37">Assign judges to project c…</text>
+<text class="jm-depgraph__due" x="10" y="54">due 2027-04-05</text>
+</g>
+<g class="jm-depgraph__node jm-depgraph__node--blocked" transform="translate(536 8)">
+<title>t7 Draw the floor plan with booth numbers — Tobi Achterberg, due 2027-04-02</title>
+<rect class="jm-depgraph__box" width="208" height="64" rx="3"/>
+<text class="jm-depgraph__meta" x="10" y="18">t7 · Tobi Achterberg</text>
+<text class="jm-depgraph__title" x="10" y="37">Draw the floor plan with b…</text>
+<text class="jm-depgraph__due" x="10" y="54">due 2027-04-02</text>
+</g>
+<g class="jm-depgraph__node jm-depgraph__node--blocked" transform="translate(800 8)">
+<title>t8 Print signage and booth cards — Oskar Lindqvist-Ferro, due 2027-04-09</title>
+<rect class="jm-depgraph__box" width="208" height="64" rx="3"/>
+<text class="jm-depgraph__meta" x="10" y="18">t8 · Oskar Lindqvist-Ferro</text>
+<text class="jm-depgraph__title" x="10" y="37">Print signage and booth ca…</text>
+<text class="jm-depgraph__due" x="10" y="54">due 2027-04-09</text>
+</g>
+</svg>
+</div>
+<ul class="jm-depgraph__list">
+  <li><strong>t2 Confirm table and power plan with the caretaker</strong> (Tobi Achterberg) waits on t1 Sign the school gym hire agreement (Tobi Achterberg)</li>
+  <li><strong>t5 Publish the judging rubric</strong> (Priya Velasco) waits on t4 Recruit twelve judges (Priya Velasco)</li>
+  <li><strong>t6 Assign judges to project categories</strong> (Priya Velasco) waits on t4 Recruit twelve judges (Priya Velasco); t3 Open student registration (Maren Holloway)</li>
+  <li><strong>t7 Draw the floor plan with booth numbers</strong> (Tobi Achterberg) waits on t2 Confirm table and power plan with the caretaker (Tobi Achterberg); t3 Open student registration (Maren Holloway)</li>
+  <li><strong>t8 Print signage and booth cards</strong> (Oskar Lindqvist-Ferro) waits on t7 Draw the floor plan with booth numbers (Tobi Achterberg)</li>
+</ul>
+
+</section><section class="jm-owners">
+<h2 class="jm-board-section__heading">Open tasks by owner</h2>
+<div class="jm-owners__grid">
+<article class="jm-owner">
+  <h3 class="jm-owner__name">Maren Holloway</h3><p class="jm-owner__role">Fair lead</p>
+  <ol class="jm-owner__tasks">
+    <li class="jm-owner__task">
+      <span class="jm-owner__id">t3</span>
+      <span class="jm-owner__title">Open student registration</span><span class="jm-owner__due">due 2027-03-08</span>
+    </li>
+    <li class="jm-owner__task">
+      <span class="jm-owner__id">t10</span>
+      <span class="jm-owner__title">Order ribbons and certificates</span><span class="jm-owner__due">due 2027-03-30</span>
+    </li>
+    <li class="jm-owner__task">
+      <span class="jm-owner__id">t11</span>
+      <span class="jm-owner__title">Q: Do we need a first-aid volunteer on site?</span>
+    </li>
+  </ol>
+</article>
+<article class="jm-owner">
+  <h3 class="jm-owner__name">Tobi Achterberg</h3><p class="jm-owner__role">Venue and logistics</p>
+  <ol class="jm-owner__tasks">
+    <li class="jm-owner__task jm-owner__task--overdue">
+      <span class="jm-owner__id">t1</span>
+      <span class="jm-owner__title">Sign the school gym hire agreement</span><span class="jm-owner__due">due 2027-02-26 · overdue</span>
+    </li>
+    <li class="jm-owner__task jm-owner__task--blocked">
+      <span class="jm-owner__id">t2</span>
+      <span class="jm-owner__title">Confirm table and power plan with the caretaker</span><span class="jm-owner__due">due 2027-03-12</span><span class="jm-owner__waits">waits on t1</span>
+    </li>
+    <li class="jm-owner__task jm-owner__task--blocked">
+      <span class="jm-owner__id">t7</span>
+      <span class="jm-owner__title">Draw the floor plan with booth numbers</span><span class="jm-owner__due">due 2027-04-02</span><span class="jm-owner__waits">waits on t2, t3</span>
+    </li>
+  </ol>
+</article>
+<article class="jm-owner">
+  <h3 class="jm-owner__name">Priya Velasco</h3><p class="jm-owner__role">Judging</p>
+  <ol class="jm-owner__tasks">
+    <li class="jm-owner__task">
+      <span class="jm-owner__id">t4</span>
+      <span class="jm-owner__title">Recruit twelve judges</span><span class="jm-owner__due">due 2027-03-19</span>
+    </li>
+    <li class="jm-owner__task jm-owner__task--blocked">
+      <span class="jm-owner__id">t5</span>
+      <span class="jm-owner__title">Publish the judging rubric</span><span class="jm-owner__due">due 2027-03-26</span><span class="jm-owner__waits">waits on t4</span>
+    </li>
+    <li class="jm-owner__task jm-owner__task--blocked">
+      <span class="jm-owner__id">t6</span>
+      <span class="jm-owner__title">Assign judges to project categories</span><span class="jm-owner__due">due 2027-04-05</span><span class="jm-owner__waits">waits on t4, t3</span>
+    </li>
+    <li class="jm-owner__task">
+      <span class="jm-owner__id">t12</span>
+      <span class="jm-owner__title">Send thank-you notes to judges</span><span class="jm-owner__due">due 2027-04-24</span>
+    </li>
+  </ol>
+</article>
+<article class="jm-owner">
+  <h3 class="jm-owner__name">Oskar Lindqvist-Ferro</h3><p class="jm-owner__role">Volunteers and outreach</p>
+  <ol class="jm-owner__tasks">
+    <li class="jm-owner__task jm-owner__task--overdue">
+      <span class="jm-owner__id">t9</span>
+      <span class="jm-owner__title">Book two volunteers per hall entrance</span><span class="jm-owner__due">due 2027-03-01 · overdue</span>
+    </li>
+    <li class="jm-owner__task jm-owner__task--blocked">
+      <span class="jm-owner__id">t8</span>
+      <span class="jm-owner__title">Print signage and booth cards</span><span class="jm-owner__due">due 2027-04-09</span><span class="jm-owner__waits">waits on t7</span>
+    </li>
+  </ol>
+</article>
+</div>
+</section>
+
+</main>
+<footer class="jm-footer jm-footer--wide">generated 2027-03-02 · an invented sample</footer>
+</body>
+</html>

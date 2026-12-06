@@ -1,0 +1,252 @@
+{#- event-tracker — the staff view of an event's open work: masthead
+    and meta pills, a dated rail from today to the event with every due
+    date and milestone on it, a dependency graph of blocked tasks, and
+    the open tasks grouped by owner. Static like every other template:
+    no script, themes and prints. The date arithmetic and the graph
+    layout are done here, in Jinja, so the content carries only dates
+    and ids. Components: page-header, meta-pills, board-section,
+    date-rail, dep-graph, owner-tasks.
+
+    Content: today and event_date are YYYY-MM-DD; people are {id, name,
+    role?}; tasks are the OPEN tasks, {id, title, owner?, due?, kind?
+    ("question" prefixes "Q:"), depends_on? (task ids)}; milestones are
+    {date, title}. A depends_on id that names no listed task is ignored
+    (a closed task blocks nothing). A task without an owner is drawn on
+    the rail and in the graph but listed under no one. -#}
+{% extends "page.html.j2" %}
+{% import "macros.html.j2" as ui %}
+{% set wide = true %}
+
+{#- iso_day(value): a day count for a YYYY-MM-DD date (a YAML date or a
+    string), the same epoch for every date, so differences are days.
+    Empty for anything else, an impossible date (2027-02-30) included. -#}
+{% macro iso_day(value) -%}
+{%- set s = value|string -%}
+{%- if s|length == 10 and s[4] == "-" and s[7] == "-" and (s[:4] ~ s[5:7] ~ s[8:]).isdigit() -%}
+{%- set y = s[:4]|int -%}{%- set m = s[5:7]|int -%}{%- set d = s[8:]|int -%}
+{%- set leap = (y % 4 == 0 and y % 100 != 0) or y % 400 == 0 -%}
+{%- set mdays = [31, 29 if leap else 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31] -%}
+{%- if 1 <= m <= 12 and 1 <= d <= mdays[m - 1] -%}
+{#- Count from March, so the leap day is the last day of its year. -#}
+{%- set yy = y - 1 if m <= 2 else y -%}
+{%- set doy = (153 * (m - 3 if m > 2 else m + 9) + 2) // 5 + d - 1 -%}
+{{- yy * 365 + yy // 4 - yy // 100 + yy // 400 + doy -}}
+{%- endif -%}
+{%- endif -%}
+{%- endmacro %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+{%- set MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] -%}
+{%- set t0s = iso_day(today)|string -%}
+{%- set t1s = iso_day(event_date)|string -%}
+{%- set dated = t0s != "" and t1s != "" -%}
+{%- set t0 = t0s|int -%}
+{%- set t1 = t1s|int -%}
+{%- set span = [t1 - t0, 1]|max -%}
+
+{#- People by id, and every listed task with its parsed due day and the
+    open tasks it waits on. -#}
+{%- set names = {} -%}
+{%- for p in people|default([]) %}{% set _ = names.update({p.id|string: p.name}) %}{% endfor -%}
+{%- set ids = [] -%}
+{%- for t in tasks %}{% set _ = ids.append(t.id|string) %}{% endfor -%}
+{%- set info = {} -%}
+{%- for t in tasks -%}
+{%- set tid = t.id|string -%}
+{%- set ds = iso_day(t.due|default(none)) if t.due|default(none) is not none else "" -%}
+{%- set wants = t.depends_on|default([]) or [] -%}
+{%- set wants = [wants] if wants is string else wants -%}
+{%- set deps = wants|map("string")|select("in", ids)|reject("equalto", tid)|unique|list -%}
+{%- set owner = t.owner|default(none) -%}
+{%- set _ = info.update({tid: {
+      "task": t,
+      "label": ("Q: " if t.kind|default("task") == "question" else "") ~ t.title,
+      "day": ds|string,
+      "deps": deps,
+      "owner": (names[owner|string] if owner is not none and owner|string in names else (owner|string if owner is not none else "")),
+      "overdue": dated and ds|string != "" and (ds|string|int) < t0,
+    }}) -%}
+{%- endfor -%}
+
+{{ ui.page_header(title,
+     kicker=kicker|default("Tracker"),
+     subtitle=subtitle|default(none)) }}
+
+{% if meta|default([]) %}
+{{ ui.meta_pills(meta) }}
+{% endif %}
+
+{#- ── The rail ───────────────────────────────────────────────── -#}
+<section class="jm-rail">
+<h2 class="jm-board-section__heading">Today to the event</h2>
+{% if not dated %}
+<p class="jm-board-section__note">The rail needs today and event_date as YYYY-MM-DD.</p>
+{% else %}
+{%- set lanes = [] -%}
+{%- for m in milestones|default([]) -%}
+{%- set md = iso_day(m.date)|string -%}
+{%- if md != "" %}{% set _ = lanes.append([md|int, 0, loop.index0, "milestone", m]) %}{% endif -%}
+{%- endfor -%}
+{%- for t in tasks -%}
+{%- set row = info[t.id|string] -%}
+{%- if row.day != "" %}{% set _ = lanes.append([row.day|int, 1, loop.index0, "task", t]) %}{% endif -%}
+{%- endfor -%}
+{%- set _ = lanes.append([t1, 2, 0, "event", none]) -%}
+{%- set days_left = t1 - t0 -%}
+<div class="jm-rail__axis">
+  <p class="jm-rail__end jm-rail__end--today"><span class="jm-rail__end-label">Today</span> {{ today }}</p>
+  <div class="jm-rail__ticks" aria-hidden="true">
+  {%- set ty = (today|string)[:4]|int -%}{%- set tm = (today|string)[5:7]|int -%}
+  {%- set ey = (event_date|string)[:4]|int -%}{%- set em = (event_date|string)[5:7]|int -%}
+  {%- set months = (ey - ty) * 12 + (em - tm) -%}
+  {%- if 0 < months <= 60 -%}
+  {%- set step = months // 12 + 1 -%}
+  {%- for k in range(1, months + 1, step) -%}
+  {%- set mi = tm - 1 + k -%}
+  {%- set y = ty + mi // 12 -%}{%- set mo = mi % 12 + 1 -%}
+  {%- set at = (iso_day("%04d-%02d-01"|format(y, mo))|int - t0) * 100 / span -%}
+  {%- if 0 < at < 100 %}<span class="jm-rail__tick" style="--at: {{ '%.1f'|format(at) }}%">{{ MONTHS[mo - 1] }}{% if mo == 1 %} {{ y }}{% endif %}</span>{% endif -%}
+  {%- endfor -%}
+  {%- endif -%}
+  </div>
+  <p class="jm-rail__end jm-rail__end--event"><span class="jm-rail__end-label">Event</span> {{ event_date }} · {% if days_left >= 0 %}{{ days_left }} day{{ "" if days_left == 1 else "s" }} away{% else %}{{ -days_left }} day{{ "" if days_left == -1 else "s" }} ago{% endif %}</p>
+</div>
+<ol class="jm-rail__lanes">
+{%- for day, rank, seq, kind, item in lanes|sort %}
+{%- set past = day < t0 -%}
+{%- set after = day > t1 and kind != "event" -%}
+{%- set at = 0 if past else (100 if after else (day - t0) * 100 / span) -%}
+{%- if kind == "task" %}{% set row = info[item.id|string] %}{% endif %}
+<li class="jm-rail__lane jm-rail__lane--{{ kind }}{% if past %} jm-rail__lane--{{ 'overdue' if kind == 'task' else 'past' }}{% endif %}{% if after %} jm-rail__lane--after{% endif %}">
+  <div class="jm-rail__label">
+    <span class="jm-rail__date">{% if kind == "event" %}{{ event_date }}{% elif kind == "task" %}{{ item.due }}{% else %}{{ item.date }}{% endif %}</span>
+    {%- if kind == "event" %}
+    <span class="jm-rail__what">{{ title }}</span>
+    {%- elif kind == "task" %}
+    <span class="jm-rail__what"><span class="jm-rail__id">{{ item.id }}</span> {{ row.label }}</span>
+    {%- if row.owner %}<span class="jm-rail__who">{{ row.owner }}</span>{% endif %}
+    {%- if past %}<span class="jm-rail__flag">overdue</span>{% elif after %}<span class="jm-rail__flag">after the event</span>{% endif %}
+    {%- else %}
+    <span class="jm-rail__what">{{ item.title }}</span>
+    {%- endif %}
+  </div>
+  <div class="jm-rail__track"><span class="jm-rail__mark" style="--at: {{ '%.1f'|format(at) }}%"></span></div>
+</li>
+{%- endfor %}
+</ol>
+{% endif %}
+</section>
+
+{#- ── The dependency graph ───────────────────────────────────── -#}
+{#- Nodes are the tasks that wait on another listed task or are waited
+    on. A node's column is its longest chain of blockers (a blocker sits
+    left of what it holds up); a cycle stops growing after one pass per
+    node, so bad content still renders. Rows keep the tasks' order. -#}
+{%- set gids = [] -%}
+{%- for tid in ids -%}
+{%- if info[tid].deps %}{% if tid not in gids %}{% set _ = gids.append(tid) %}{% endif %}{% endif -%}
+{%- for d in info[tid].deps %}{% if d not in gids %}{% set _ = gids.append(d) %}{% endif %}{% endfor -%}
+{%- endfor -%}
+{%- set gids = ids|select("in", gids)|unique|list -%}
+<section class="jm-depgraph">
+<h2 class="jm-board-section__heading">What waits on what</h2>
+{% if not gids %}
+<p class="jm-board-section__note">Nothing is blocked.</p>
+{% else %}
+{%- set depth = {} -%}
+{%- for tid in gids %}{% set _ = depth.update({tid: 0}) %}{% endfor -%}
+{%- for _pass in gids -%}
+{%- for tid in gids -%}
+{%- for d in info[tid].deps -%}
+{%- if depth[d] < gids|length and depth[d] + 1 > depth[tid] %}{% set _ = depth.update({tid: depth[d] + 1}) %}{% endif -%}
+{%- endfor -%}
+{%- endfor -%}
+{%- endfor -%}
+{%- set cols = depth.values()|unique|sort|list -%}
+{%- set W, H, GX, GY, PAD = 208, 64, 56, 14, 8 -%}
+{%- set filled = {} -%}
+{%- set pos = {} -%}
+{%- for tid in gids -%}
+{%- set c = cols.index(depth[tid]) -%}
+{%- set r = filled.get(c, 0) -%}
+{%- set _ = filled.update({c: r + 1}) -%}
+{%- set _ = pos.update({tid: [PAD + c * (W + GX), PAD + r * (H + GY)]}) -%}
+{%- endfor -%}
+{%- set width = PAD * 2 + cols|length * W + (cols|length - 1) * GX -%}
+{%- set height = PAD * 2 + (filled.values()|max) * H + (filled.values()|max - 1) * GY -%}
+<div class="jm-depgraph__frame">
+<svg class="jm-depgraph__svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {{ width }} {{ height }}" width="{{ width }}" height="{{ height }}" role="img" aria-label="Dependency graph: each arrow runs from a task to the task that waits on it.">
+{%- for tid in gids %}{% for d in info[tid].deps %}
+{%- set x1 = pos[d][0] + W -%}{%- set y1 = pos[d][1] + H // 2 -%}
+{%- set x2 = pos[tid][0] - 2 -%}{%- set y2 = pos[tid][1] + H // 2 -%}
+{%- set mx = (x1 + x2) // 2 if x2 > x1 else x1 + GX // 2 %}
+<path class="jm-depgraph__edge" d="M {{ x1 }} {{ y1 }} C {{ mx }} {{ y1 }}, {{ mx if x2 > x1 else x2 - GX // 2 }} {{ y2 }}, {{ x2 }} {{ y2 }}"/>
+<path class="jm-depgraph__arrow" d="M {{ x2 }} {{ y2 }} l -7 -4 v 8 z"/>
+{%- endfor %}{% endfor %}
+{%- for tid in gids %}
+{%- set row = info[tid] -%}
+{%- set t = row.task %}
+<g class="jm-depgraph__node{% if row.deps %} jm-depgraph__node--blocked{% else %} jm-depgraph__node--blocker{% endif %}{% if row.overdue %} jm-depgraph__node--overdue{% endif %}" transform="translate({{ pos[tid][0] }} {{ pos[tid][1] }})">
+<title>{{ tid }} {{ row.label }}{% if row.owner %} — {{ row.owner }}{% endif %}{% if t.due|default(none) is not none %}, due {{ t.due }}{% endif %}</title>
+<rect class="jm-depgraph__box" width="{{ W }}" height="{{ H }}" rx="3"/>
+<text class="jm-depgraph__meta" x="10" y="18">{{ tid|truncate(10, true, "…", 0) }}{% if row.owner %} · {{ row.owner|truncate(22, true, "…", 0) }}{% endif %}</text>
+<text class="jm-depgraph__title" x="10" y="37">{{ row.label|truncate(27, true, "…", 0) }}</text>
+<text class="jm-depgraph__due" x="10" y="54">{% if t.due|default(none) is not none %}due {{ t.due }}{% if row.overdue %} · overdue{% endif %}{% else %}no due date{% endif %}</text>
+</g>
+{%- endfor %}
+</svg>
+</div>
+<ul class="jm-depgraph__list">
+{%- for tid in gids if info[tid].deps %}
+{%- set row = info[tid] %}
+  <li><strong>{{ tid }} {{ row.label }}</strong>{% if row.owner %} ({{ row.owner }}){% endif %} waits on {% for d in row.deps %}{{ d }} {{ info[d].label }}{% if info[d].owner %} ({{ info[d].owner }}){% endif %}{{ "; " if not loop.last }}{% endfor %}</li>
+{%- endfor %}
+</ul>
+{% endif %}
+</section>
+
+{#- ── Tasks by owner ─────────────────────────────────────────── -#}
+{%- set owners = [] -%}
+{%- for p in people|default([]) %}{% set _ = owners.append([p.id|string, p.name, p.role|default(none)]) %}{% endfor -%}
+{%- set known = owners|map(attribute=0)|list -%}
+{%- for t in tasks -%}
+{%- set o = t.owner|default(none) -%}
+{%- if o is not none and o|string not in known %}{% set _ = known.append(o|string) %}{% set _ = owners.append([o|string, o|string, none]) %}{% endif -%}
+{%- endfor -%}
+<section class="jm-owners">
+<h2 class="jm-board-section__heading">Open tasks by owner</h2>
+<div class="jm-owners__grid">
+{%- for oid, oname, orole in owners %}
+{%- set mine = [] -%}
+{%- for t in tasks -%}
+{%- if t.owner|default(none) is not none and t.owner|string == oid -%}
+{%- set row = info[t.id|string] -%}
+{%- set _ = mine.append([0 if row.day != "" else 1, row.day|int if row.day != "" else 0, loop.index0, t.id|string]) -%}
+{%- endif -%}
+{%- endfor -%}
+{%- if mine %}
+<article class="jm-owner">
+  <h3 class="jm-owner__name">{{ oname }}</h3>
+  {%- if orole %}<p class="jm-owner__role">{{ orole }}</p>{% endif %}
+  <ol class="jm-owner__tasks">
+  {%- for _u, _d, _s, tid in mine|sort %}
+  {%- set row = info[tid] -%}
+  {%- set t = row.task %}
+    <li class="jm-owner__task{% if row.overdue %} jm-owner__task--overdue{% endif %}{% if row.deps %} jm-owner__task--blocked{% endif %}">
+      <span class="jm-owner__id">{{ tid }}</span>
+      <span class="jm-owner__title">{{ row.label }}</span>
+      {%- if t.due|default(none) is not none %}<span class="jm-owner__due">due {{ t.due }}{% if row.overdue %} · overdue{% endif %}</span>{% endif %}
+      {%- if row.deps %}<span class="jm-owner__waits">waits on {{ row.deps|join(", ") }}</span>{% endif %}
+    </li>
+  {%- endfor %}
+  </ol>
+</article>
+{%- endif %}
+{%- endfor %}
+</div>
+</section>
+{% endblock %}
+
+{% block footer %}{{ footer_left|default("") }}{% if footer_left|default(none) and footer_right|default(none) %} · {% endif %}{{ footer_right|default("") }}{% endblock %}

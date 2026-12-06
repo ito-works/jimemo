@@ -29,7 +29,7 @@ def test_seed_templates_present():
     # Guards the parametrization below against silently collecting fewer
     # cases than intended (e.g. a template dir missing manifest.json).
     assert sorted(SEED_NAMES) == [
-        "briefing", "chart-dashboard", "data-dashboard", "genealogy",
+        "briefing", "chart-dashboard", "data-dashboard", "event-tracker", "genealogy",
         "ops-board", "photo-catalog", "research-bible", "timeline",
     ]
 

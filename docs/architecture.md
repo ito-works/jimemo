@@ -128,8 +128,8 @@ contract in detail.
   seed/personal template extends).
 - `templates/<name>/` — a template is a folder: `template.html.j2`,
   `manifest.json`, `sample/` (real-feeling sample content the golden
-  tests render). Eight seed templates ship in the repo: `briefing`,
-  `chart-dashboard`, `data-dashboard`, `genealogy`, `ops-board`,
+  tests render). Nine seed templates ship in the repo: `briefing`,
+  `chart-dashboard`, `data-dashboard`, `event-tracker`, `genealogy`, `ops-board`,
   `photo-catalog`, `research-bible`, `timeline`. Personal templates live in
   `~/.jimemo/templates/` and are discovered alongside the repo's own.
 - `tests/goldens/<name>.html` — one golden render per seed template's

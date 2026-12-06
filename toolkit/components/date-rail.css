@@ -1,0 +1,183 @@
+/* date-rail — dated items on one shared span from today (left edge) to
+ * an event (right edge). Each item is a lane: its date, label and owner
+ * at the left, a track at the right with a mark placed by the inline
+ * custom property --at (0-100%, computed by the template). The axis
+ * above the lanes names both ends and carries month ticks. An item
+ * before today pins to the left edge (--overdue for a task, --past for
+ * a milestone); one after the event pins to the right edge (--after).
+ * On a phone the label sits above its track. */
+
+.jm-rail__axis,
+.jm-rail__lane {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--jm-space-1) var(--jm-space-4);
+}
+
+@media (min-width: 700px) {
+  .jm-rail__axis,
+  .jm-rail__lane {
+    grid-template-columns: minmax(14rem, 22rem) 1fr;
+    align-items: center;
+  }
+}
+
+.jm-rail__axis {
+  position: relative;
+  font-family: var(--jm-font-ui);
+  font-size: var(--jm-text-xs);
+  text-transform: uppercase;
+  letter-spacing: var(--jm-tracking-caps);
+  color: var(--jm-muted);
+  margin-block-end: var(--jm-space-2);
+}
+
+.jm-rail__end {
+  margin: 0;
+}
+
+.jm-rail__end-label {
+  font-weight: 700;
+  color: var(--jm-text);
+}
+
+.jm-rail__end--event {
+  color: var(--jm-accent);
+}
+
+@media (min-width: 700px) {
+  /* Today heads the label column; the event sits at the track's right
+   * end, the ticks between them on the track. */
+  .jm-rail__end--today { grid-column: 1; grid-row: 1; }
+  .jm-rail__ticks { grid-column: 2; grid-row: 1; }
+  .jm-rail__end--event {
+    grid-column: 2;
+    grid-row: 2;
+    justify-self: end;
+  }
+}
+
+.jm-rail__ticks {
+  position: relative;
+  height: 1.4em;
+  border-block-end: 1px solid var(--jm-border);
+}
+
+.jm-rail__tick {
+  position: absolute;
+  inset-inline-start: var(--at);
+  inset-block-end: 0;
+  padding-inline-start: 3px;
+  border-inline-start: 1px solid var(--jm-border);
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.jm-rail__lanes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.jm-rail__lane {
+  padding-block: var(--jm-space-2);
+  border-block-end: 1px solid var(--jm-border);
+  break-inside: avoid;
+}
+
+.jm-rail__label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--jm-space-2);
+  min-width: 0;
+  line-height: var(--jm-leading-snug);
+}
+
+.jm-rail__date,
+.jm-rail__who,
+.jm-rail__flag,
+.jm-rail__id {
+  font-family: var(--jm-font-ui);
+  font-size: var(--jm-text-xs);
+  text-transform: uppercase;
+  letter-spacing: var(--jm-tracking-caps);
+  color: var(--jm-muted);
+}
+
+.jm-rail__date {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.jm-rail__what {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-family: var(--jm-font-prose);
+}
+
+.jm-rail__flag {
+  color: var(--jm-negative);
+  font-weight: 700;
+}
+
+.jm-rail__lane--after .jm-rail__flag {
+  color: var(--jm-muted);
+}
+
+/* The track: a hairline across the span; the mark sits on it. */
+.jm-rail__track {
+  position: relative;
+  height: 14px;
+}
+
+.jm-rail__track::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  inset-block-start: 50%;
+  border-block-start: 1px solid var(--jm-border);
+}
+
+.jm-rail__mark {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: var(--at);
+  width: 10px;
+  height: 10px;
+  translate: -50% -50%;
+  background: var(--jm-bg);
+  border: 2px solid var(--jm-muted);
+  border-radius: 50%;
+}
+
+.jm-rail__lane--milestone .jm-rail__mark {
+  border-radius: 0;
+  rotate: 45deg;
+  background: var(--jm-text);
+  border-color: var(--jm-text);
+}
+
+.jm-rail__lane--event .jm-rail__mark {
+  width: 14px;
+  height: 14px;
+  border-radius: 0;
+  background: var(--jm-accent);
+  border-color: var(--jm-accent);
+}
+
+.jm-rail__lane--event .jm-rail__what {
+  font-weight: 700;
+  color: var(--jm-accent);
+}
+
+.jm-rail__lane--overdue .jm-rail__mark {
+  background: var(--jm-negative);
+  border-color: var(--jm-negative);
+}
+
+.jm-rail__lane--past .jm-rail__mark,
+.jm-rail__lane--after .jm-rail__mark {
+  background: var(--jm-bg);
+  border-style: dashed;
+}
