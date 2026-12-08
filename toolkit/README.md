@@ -338,7 +338,7 @@ span from today to the event through the inline custom property `--at`
 (`--task`, `--milestone`, `--event`, `--overdue`, `--past`, `--after`)
 sets the mark. `dep-graph` paints an inline SVG of `.jm-depgraph__node`
 boxes and `.jm-depgraph__edge` arrows from CSS, so themes reach it; a
-narrow screen scrolls it rather than shrink it. `owner-tasks` is a grid
+graph wider than its column scrolls rather than shrinks. `owner-tasks` is a grid
 of `.jm-owner` columns, one per person, each an ordered task list.
 
 ```jinja

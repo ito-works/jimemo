@@ -56,8 +56,8 @@
 {%- for t in tasks -%}
 {%- set tid = t.id|string -%}
 {%- set ds = iso_day(t.due|default(none)) if t.due|default(none) is not none else "" -%}
-{%- set wants = t.depends_on|default([]) or [] -%}
-{%- set wants = [wants] if wants is string else wants -%}
+{%- set wants = t.depends_on|default(none) -%}
+{%- set wants = [] if wants is none else ([wants] if (wants is string or wants is number) else wants) -%}
 {%- set deps = wants|map("string")|select("in", ids)|reject("equalto", tid)|unique(case_sensitive=true)|list -%}
 {%- set owner = t.owner|default(none) -%}
 {%- set _ = info.update({tid: {
