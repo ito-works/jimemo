@@ -161,6 +161,28 @@ def test_a_single_dependency_may_be_written_without_a_list(tmp_path):
     assert graph.count('class="jm-depgraph__edge"') == 3
 
 
+def test_a_single_numeric_dependency_may_be_written_without_a_list(tmp_path):
+    # YAML reads a bare 1 or 0 as a number, not a string; both name a task.
+    for first in ("1", "0"):
+        text = (MINIMAL.replace("id: t1,", "id: %s," % first)
+                .replace("depends_on: [t1]}", "depends_on: %s}" % first)
+                .replace("depends_on: [t2, t1]}", "depends_on: [t2, %s]}" % first))
+        html = render_text(tmp_path, text)
+        graph = html.split('class="jm-depgraph"', 1)[1].split("</section>", 1)[0]
+        assert graph.count('class="jm-depgraph__edge"') == 3, first
+
+
+def test_dependency_graph_is_never_scaled_down_on_screen():
+    # A long chain is wider than any column. Scaling it to fit shrinks the
+    # labels below a readable size, so on screen the frame scrolls instead.
+    css = (REPO_ROOT / "toolkit" / "components" / "dep-graph.css").read_text(encoding="utf-8")
+    screen, _, printed = css.partition("@media print")
+    assert re.search(r"\.jm-depgraph__svg\s*\{[^}]*max-width:\s*none", screen)
+    assert "max-width: 100%" not in screen
+    assert re.search(r"\.jm-depgraph__frame\s*\{[^}]*overflow-x:\s*auto", screen)
+    assert re.search(r"\.jm-depgraph__svg\s*\{[^}]*max-width:\s*100%", printed)
+
+
 def test_a_task_with_no_owner_is_listed_as_unassigned(tmp_path):
     # Owner and due are optional; a task with neither and no dependency
     # appears on neither the rail nor the graph, so the owner list must

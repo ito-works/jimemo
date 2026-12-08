@@ -2,9 +2,10 @@
  * laid out by the template in columns: a blocker sits left of what it
  * holds up, and each arrow runs from a blocker to its dependent. The
  * SVG's paint comes from these rules, so themes and dark mode reach it.
- * The SVG scales down to the column; under 700px it keeps its natural
- * size and the frame scrolls sideways, since scaled-down labels would
- * be unreadable. A list under it says the same in words. */
+ * On screen the SVG keeps its natural size at every width and the frame
+ * scrolls sideways, since scaled-down labels would be unreadable. In
+ * print, where nothing scrolls, it scales to the page. A list under it
+ * says the same in words. */
 
 .jm-depgraph__frame {
   overflow-x: auto;
@@ -13,12 +14,8 @@
 
 .jm-depgraph__svg {
   display: block;
-  max-width: 100%;
+  max-width: none;
   height: auto;
-}
-
-@media screen and (max-width: 699px) {
-  .jm-depgraph__svg { max-width: none; }
 }
 
 .jm-depgraph__edge {
@@ -82,5 +79,6 @@
 
 @media print {
   .jm-depgraph__frame { overflow: visible; }
+  .jm-depgraph__svg { max-width: 100%; }
   .jm-depgraph { break-inside: avoid; }
 }
