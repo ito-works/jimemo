@@ -21,6 +21,10 @@ cd jimemo
 jimemo doctor
 ```
 
+`install.sh` writes `jimemo` to `~/.local/bin`; if that directory is not
+on `PATH`, run `export PATH="$HOME/.local/bin:$PATH"` before
+`jimemo doctor`.
+
 Run `jimemo doctor` to confirm the environment is sane before doing
 anything else; doctor's first line is the interpreter version and it fails
 below the floor.

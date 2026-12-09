@@ -15,16 +15,23 @@ jimemo doctor
 ```
 
 Requires Python >= 3.13.6, a final release rather than a pre-release.
-`install.sh` puts `jimemo` on `PATH` and registers this skill with the
-agent harnesses it finds (Claude Code, Codex, Amplifier).
+`install.sh` writes `jimemo` to `~/.local/bin` and registers this skill
+with the agent harnesses it finds (Claude Code, Codex, Amplifier). If
+`~/.local/bin` is not on your `PATH`, the installer says so; add it before
+`jimemo doctor`:
+
+```
+export PATH="$HOME/.local/bin:$PATH"
+```
 
 ## Give the skill to an agent
 
 `install.sh` does this for you. By hand, copy or link this `skill` folder
 into the agent's skills directory, for example `~/.claude/skills/jimemo`
-for Claude Code:
+for Claude Code. From the repo root:
 
 ```
+mkdir -p ~/.claude/skills
 ln -s "$(pwd)/skill" ~/.claude/skills/jimemo
 ```
 
