@@ -43,6 +43,8 @@
 #    that genuinely exits 124 with a store miss, which today defers.
 #
 # Usage: run-gate.sh [--warm] <scratch dir> <gate command>
+# Output: on a FAILED attempt, the lines of the whole log that name a failure
+# (capped; see failure_lines), then the last 40 lines of the log.
 # Outcome: `outcome=<passed|failed|deferred>` written to $GATE_OUTCOME_FILE
 # (default <scratch>/outcome), to $GITHUB_OUTPUT, and to stdout.
 # bash 3.2 compatible.
@@ -181,6 +183,72 @@ gate_cannot_run() { # $1 = exit status, $2 = log file
     return 1
 }
 
+# The outcome of one attempt, from the predicate above: passed, failed, or
+# retry (the gate could not run). Kept apart from the exits so the failure
+# block below can print before the tail without the decision changing.
+classify() { # $1 = exit status, $2 = log file
+    if [ "$1" = 0 ]; then
+        echo passed
+    elif gate_cannot_run "$1" "$2"; then
+        echo retry
+    else
+        echo failed
+    fi
+}
+
+# A FAILED attempt names what failed (kata jibot-code#0nw0). The gate prints
+# its lanes in order, pytest first, and its report last, so `tail -40` alone
+# showed "1 failed, 12569 passed" without the test's name: the failure section
+# was hundreds of lines above. This prints, from the WHOLE log, the lines that
+# name a failure: pytest's short summary (FAILED/ERROR node lines and its
+# header), a pytest result line that counts a failure or an error, an xdist
+# worker crash (`crashed while running`, or `[gwN] node down:` when no test was
+# assigned), a collection interrupt, every `test-gate:` verdict that is not
+# OK, the shell harnesses' `FAIL:` lines (bare, indented, or behind a
+# `<harness>: ` prefix as the py39 smokes print them), unittest's `ERROR:`
+# lines and TAP `not ok` lines.
+#
+# Bounded: at most FAILURE_CAP lines, each cut to FAILURE_WIDTH bytes (a
+# short-summary message can carry a long repr), and the header says how many
+# matched so a capped block is never mistaken for the whole list.
+#
+# It prints nothing the log does not already hold, and only from the log of a
+# gate that ran under the `env -i` allowlist above as the gate account, which
+# holds no credential: a line this block can show is a line the tail could
+# have shown had it been near the end.
+FAILURE_CAP=200
+FAILURE_WIDTH=400
+failure_lines() { # $1 = log file
+    [ -f "$1" ] || return 0
+    LC_ALL=C awk -v cap="$FAILURE_CAP" -v width="$FAILURE_WIDTH" '
+        function names_failure(l) {
+            if (l ~ /^(FAILED|ERROR) /) return 1
+            if (l ~ /short test summary info/) return 1
+            if (l ~ /^(=+ )?[0-9]+ [a-z]+/ && l ~ /[0-9]+ (failed|errors?)([ ,=]|$)/ && l ~ / in [0-9.]+s/) return 1
+            if (l ~ /crashed while running/) return 1
+            if (l ~ /^\[gw[0-9]+\] node down: /) return 1
+            if (l ~ /^(!+ )?Interrupted: /) return 1
+            if (l ~ /^test-gate: .*(FAILED|not a test verdict|did not finish|did not run)/) return 1
+            if (l ~ /^[ \t]*([A-Za-z0-9_.-]+: )?FAIL: /) return 1
+            if (l ~ /^ERROR: /) return 1
+            if (l ~ /^not ok /) return 1
+            return 0
+        }
+        { sub(/\r$/, "") }
+        names_failure($0) { n++; if (n <= cap) kept[n] = substr($0, 1, width) }
+        END {
+            if (n == 0) {
+                print "run-gate: no line in the whole log names a failure; the tail below is all there is"
+                exit 0
+            }
+            print "run-gate: failure lines from the whole log (" n " matched)"
+            shown = (n < cap) ? n : cap
+            for (i = 1; i <= shown; i++) print kept[i]
+            if (n > cap) print "run-gate: failure block capped at " cap " of " n " lines"
+            print "run-gate: end of failure lines; the last 40 lines of the log follow"
+        }' "$1"
+}
+
 emit() { # $1 = outcome
     # The bridge needs more than the word: a verdict is authoritative only when
     # it is the latest attempt of the latest run for the CURRENT head, and the
@@ -259,17 +327,14 @@ done
 
 run_once "$log_dir/gate-1.txt"
 rc=$?
+verdict=$(classify "$rc" "$log_dir/gate-1.txt")
+[ "$verdict" = failed ] && failure_lines "$log_dir/gate-1.txt"
 tail -40 "$log_dir/gate-1.txt"
 
-if [ "$rc" = 0 ]; then
-    emit passed
-    exit 0
-fi
-
-if ! gate_cannot_run "$rc" "$log_dir/gate-1.txt"; then
-    emit failed
-    exit 1
-fi
+case "$verdict" in
+    passed) emit passed; exit 0 ;;
+    failed) emit failed; exit 1 ;;
+esac
 
 # Most defers are transient: a lost race, a cold store after a warm that has
 # since been repaired. One retry, then stop — a host with a broken toolchain
@@ -277,17 +342,14 @@ fi
 echo "run-gate: gate could not run (rc $rc) — retrying once"
 run_once "$log_dir/gate-2.txt"
 rc2=$?
+verdict2=$(classify "$rc2" "$log_dir/gate-2.txt")
+[ "$verdict2" = failed ] && failure_lines "$log_dir/gate-2.txt"
 tail -40 "$log_dir/gate-2.txt"
 
-if [ "$rc2" = 0 ]; then
-    emit passed
-    exit 0
-fi
-
-if ! gate_cannot_run "$rc2" "$log_dir/gate-2.txt"; then
-    emit failed
-    exit 1
-fi
+case "$verdict2" in
+    passed) emit passed; exit 0 ;;
+    failed) emit failed; exit 1 ;;
+esac
 
 emit deferred
 # The non-zero exit is what removes the pull request from the queue. The

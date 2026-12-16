@@ -294,6 +294,117 @@ check "a candidate marker cannot switch the lane OFF when base says pr-queue" "$
 guard_base lane_base_absent "lane: pr-queue" "" | grep -q "active=false"
 check "no marker on the base ref does not fall back to the checkout" "$?"
 
+# --- a failed gate names what failed (kata jibot-code#0nw0). The gate prints
+# pytest first and its report last, so a failure early in the log was above
+# `tail -40`, and the Actions log said "1 failed" without naming the test.
+echo "== run-gate: a failure is named =="
+
+passing=""
+i=1
+while [ "$i" -le 100 ]; do
+    passing="${passing}tests/test_ok_$i.py::test_ok PASSED
+"
+    i=$((i+1))
+done
+plan early_fail rc=1 "out=___________________ test_boom ___________________
+E       assert 1 == 2
+tests/test_early.py:4: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_early.py::test_boom - assert 1 == 2
+1 failed, 12569 passed in 812.30s
+test-gate: pytest FAILED (812s)" "tail=$passing"
+run early_fail
+S="$WORK/early_fail/stdout"
+eq "$(outcome early_fail)" "outcome=failed" "an early failure is still failed"
+# The fixture must put the failure out of the tail's reach, or the case
+# proves nothing about the block.
+tail -40 "$WORK/early_fail/log/gate-1.txt" | grep -qF "test_boom"
+eq "$?" 1 "fixture: the failing test is not in the last 40 lines of the log"
+has "$S" "run-gate: failure lines from the whole log (4 matched)" "the block is announced with its count"
+has "$S" "FAILED tests/test_early.py::test_boom - assert 1 == 2" "the failing test is named"
+has "$S" "1 failed, 12569 passed in 812.30s" "the pytest result line is shown"
+has "$S" "test-gate: pytest FAILED (812s)" "the lane verdict is shown"
+hasnt "$S" "capped at" "a short block says nothing about a cap"
+first_named=$(grep -nF "FAILED tests/test_early.py::test_boom" "$S" | head -1 | cut -d: -f1)
+last_pass=$(grep -nF "tests/test_ok_100.py::test_ok PASSED" "$S" | tail -1 | cut -d: -f1)
+[ -n "$first_named" ] && [ -n "$last_pass" ] && [ "$first_named" -lt "$last_pass" ]
+check "the block comes before the tail" "$?"
+
+many=""
+i=1
+while [ "$i" -le 250 ]; do
+    many="${many}FAILED tests/t.py::test_$i - boom
+"
+    i=$((i+1))
+done
+plan many_fail rc=1 "out=$many" "tail=$passing"
+run many_fail
+has "$WORK/many_fail/stdout" "capped at 200 of 250 lines" "a long block says it was capped"
+# Only the block can print these: they are all above the tail.
+eq "$(grep -cF "FAILED tests/t.py::" "$WORK/many_fail/stdout")" 200 "the block stops at 200 lines"
+
+long="FAILED tests/t.py::test_long - $(printf '%01000d' 0)"
+plan long_fail rc=1 "out=$long" "tail=$passing"
+run long_fail
+len=$(grep -F "FAILED tests/t.py::test_long" "$WORK/long_fail/stdout" | head -1 | awk '{ print length($0) }')
+[ -n "$len" ] && [ "$len" -le 400 ]
+check "a matched line is cut to 400 characters (got ${len:-none})" "$?"
+
+plan green_quiet rc=0 "out=FAILED tests/t.py::test_x - not really"
+run green_quiet
+hasnt "$WORK/green_quiet/stdout" "run-gate: failure lines" "a passed gate prints no failure block"
+
+plan defer_quiet rc=2 "out=FAILED tests/t.py::test_x - store cold"
+run defer_quiet
+eq "$(outcome defer_quiet)" "outcome=deferred" "a deferred gate is still deferred"
+hasnt "$WORK/defer_quiet/stdout" "run-gate: failure lines" "a deferred gate prints no failure block"
+
+plan retry_fail rc.1=2 rc.2=1 "out.1=FAILED tests/t.py::test_first - cold" \
+    "out.2=FAILED tests/t.py::test_second - boom" "tail.1=$passing" "tail.2=$passing"
+run retry_fail
+eq "$(outcome retry_fail)" "outcome=failed" "a defer then a failure is failed"
+has "$WORK/retry_fail/stdout" "FAILED tests/t.py::test_second - boom" "the second attempt's failure is named"
+hasnt "$WORK/retry_fail/stdout" "FAILED tests/t.py::test_first" "the deferred first attempt is not mined"
+eq "$(grep -c "run-gate: failure lines" "$WORK/retry_fail/stdout")" 1 "one block, for the failed attempt only"
+
+# Exit 0 decides first, as before: a passing gate whose log carries a
+# store-miss marker and a failure-looking line is passed, once, with no block.
+plan green_marker rc=0 "out=ERR_PNPM_NO_OFFLINE_TARBALL
+FAILED tests/t.py::test_x - not really"
+run green_marker
+eq "$(outcome green_marker)" "outcome=passed" "exit 0 with a store-miss marker is still passed"
+eq "$(exitrc green_marker)" 0 "and the step succeeds"
+eq "$(cat "$WORK/green_marker/attempts")" 1 "and the gate ran once"
+hasnt "$WORK/green_marker/stdout" "run-gate: failure lines" "and prints no failure block"
+
+# pytest orders `passed` before `error`, so an error-only failure's result
+# line starts with the passing count.
+plan error_only rc=1 "out=ERROR tests/t.py::test_setup - fixture boom
+1 passed, 1 error in 0.40s" "tail=$passing"
+run error_only
+has "$WORK/error_only/stdout" "1 passed, 1 error in 0.40s" "an error-only result line is named"
+has "$WORK/error_only/stdout" "ERROR tests/t.py::test_setup - fixture boom" "and its ERROR node line"
+
+# A failed gate whose log names nothing says so, rather than printing nothing.
+plan no_match rc=1 "out=something broke" "tail=$passing"
+run no_match
+has "$WORK/no_match/stdout" "run-gate: no line in the whole log names a failure" "a failure with no named line says so"
+
+plan harness_fail rc=1 "out=  FAIL: run-gate keeps the tail
+not ok 7 lane guard refuses
+test-gate: tests/test_x.sh FAILED
+test-gate: pytest exited 137 — not a test verdict (5s)
+py39-smoke: FAIL: repair rc=3
+ERROR: test_probe (test_x.ProbeTests.test_probe)
+[gw3] node down: Not properly terminated" "tail=$passing"
+run harness_fail
+has "$WORK/harness_fail/stdout" "py39-smoke: FAIL: repair rc=3" "a prefixed harness FAIL line is named"
+has "$WORK/harness_fail/stdout" "ERROR: test_probe (test_x.ProbeTests.test_probe)" "a unittest ERROR line is named"
+has "$WORK/harness_fail/stdout" "[gw3] node down: Not properly terminated" "an xdist worker that went down is named"
+has "$WORK/harness_fail/stdout" "  FAIL: run-gate keeps the tail" "a shell harness FAIL line is named"
+has "$WORK/harness_fail/stdout" "not ok 7 lane guard refuses" "a TAP not-ok line is named"
+has "$WORK/harness_fail/stdout" "test-gate: pytest exited 137 — not a test verdict (5s)" "a non-verdict exit is named"
+
 # --- run-gate.sh preflight: a host that cannot start the gate's interpreter is
 # a DEFERRAL, never a failure (jp90). The gate itself must not run at all.
 echo "== run-gate preflight =="
