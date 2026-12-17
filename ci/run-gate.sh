@@ -202,7 +202,7 @@ classify() { # $1 = exit status, $2 = log file
 # was hundreds of lines above. This prints, from the WHOLE log, the lines that
 # name a failure: pytest's short summary (FAILED/ERROR node lines and its
 # header), a pytest result line that counts a failure or an error, an xdist
-# worker crash (`crashed while running`, or `[gwN] node down:` when no test was
+# worker crash (`worker 'gwN' crashed while running`, or `[gwN] node down:` when no test was
 # assigned), a collection interrupt, every `test-gate:` verdict that is not
 # OK, the shell harnesses' `FAIL:` lines (bare, indented, or behind a
 # `<harness>: ` prefix as the py39 smokes print them), unittest's `ERROR:`
@@ -212,38 +212,90 @@ classify() { # $1 = exit status, $2 = log file
 # short-summary message can carry a long repr), and the header says how many
 # matched so a capped block is never mistaken for the whole list.
 #
+# Two tiers, so the cap cannot hide the test (kata jibot-code#qr2k). pytest
+# prints captured output BEFORE its short summary, and the three generic
+# harness patterns (`FAIL:`, `ERROR: `, `not ok `) match any line a test
+# happens to print: a run whose captured output holds 200 `ERROR: ` lines
+# filled the cap before the `FAILED <node>` line arrived. Tier 1 is every
+# pattern that only a harness prints (the short summary, the result line, the
+# xdist and interrupt lines, the `test-gate:` verdicts), each anchored to the
+# format pytest, xdist and test-gate write, so a captured line that merely
+# CONTAINS one of those phrases is not promoted; tier 2 is the generic three. Tier 1 is kept first, tier 2 fills what is left of the cap, and the
+# kept lines print in log order.
+#
+# The cut backs off to a character boundary: under LC_ALL=C, substr() counts
+# bytes, and a cut inside a multibyte UTF-8 character printed an invalid line.
+# While the byte after the cut is a continuation byte (0x80-0xBF) the cut moves
+# one byte left — at most three times, which is the most a valid character
+# needs; invalid input stays bounded either way.
+#
 # It prints nothing the log does not already hold, and only from the log of a
 # gate that ran under the `env -i` allowlist above as the gate account, which
 # holds no credential: a line this block can show is a line the tail could
 # have shown had it been near the end.
 FAILURE_CAP=200
 FAILURE_WIDTH=400
+utf8_continuation_bytes() { # → the 64 bytes 0x80-0xBF, raw
+    local i=128
+    while [ "$i" -le 191 ]; do
+        # shellcheck disable=SC2059  # the format IS the octal escape
+        printf "\\$(printf '%o' "$i")"
+        i=$((i+1))
+    done
+}
 failure_lines() { # $1 = log file
     [ -f "$1" ] || return 0
-    LC_ALL=C awk -v cap="$FAILURE_CAP" -v width="$FAILURE_WIDTH" '
-        function names_failure(l) {
-            if (l ~ /^(FAILED|ERROR) /) return 1
-            if (l ~ /short test summary info/) return 1
+    LC_ALL=C awk -v cap="$FAILURE_CAP" -v width="$FAILURE_WIDTH" \
+        -v cont="$(utf8_continuation_bytes)" '
+        function tier(l) {
+            # Not a captured log record: the default log format pads the
+            # level to eight (`ERROR    name:file.py:12 ...`, four spaces or
+            # more when the logger name itself starts with one), and those
+            # records print before the summary. A session-level summary
+            # line (`ERROR  - ...`, empty node id) is still a node line.
+            if (l ~ /^(FAILED|ERROR) / && l !~ /^ERROR    /) return 1
+            if (l ~ /^=+ short test summary info =+$/) return 1
             if (l ~ /^(=+ )?[0-9]+ [a-z]+/ && l ~ /[0-9]+ (failed|errors?)([ ,=]|$)/ && l ~ / in [0-9.]+s/) return 1
-            if (l ~ /crashed while running/) return 1
+            if (l ~ /^worker \047gw[0-9]+\047 crashed while running (\047.+\047|\".+\")$/) return 1
             if (l ~ /^\[gw[0-9]+\] node down: /) return 1
             if (l ~ /^(!+ )?Interrupted: /) return 1
             if (l ~ /^test-gate: .*(FAILED|not a test verdict|did not finish|did not run)/) return 1
-            if (l ~ /^[ \t]*([A-Za-z0-9_.-]+: )?FAIL: /) return 1
-            if (l ~ /^ERROR: /) return 1
-            if (l ~ /^not ok /) return 1
+            if (l ~ /^[ \t]*([A-Za-z0-9_.-]+: )?FAIL: /) return 2
+            if (l ~ /^ERROR: /) return 2
+            if (l ~ /^not ok /) return 2
             return 0
         }
-        { sub(/\r$/, "") }
-        names_failure($0) { n++; if (n <= cap) kept[n] = substr($0, 1, width) }
+        function cut(l,    w, k) {
+            if (length(l) <= width) return l
+            w = width
+            for (k = 0; k < 3 && w > 0 && index(cont, substr(l, w + 1, 1)) > 0; k++) w--
+            return substr(l, 1, w)
+        }
+        # A colored run (--color=yes) wraps the separators and node lines
+        # in SGR escapes, which the anchors above would not see past.
+        { sub(/\r$/, ""); gsub(/\033\[[0-9;]*m/, "") }
+        {
+            t = tier($0)
+            if (t == 0) next
+            n++
+            if (t == 1 && n1 < cap) { n1++; at1[n1] = NR; line[NR] = cut($0) }
+            if (t == 2 && n2 < cap) { n2++; at2[n2] = NR; line[NR] = cut($0) }
+        }
         END {
             if (n == 0) {
                 print "run-gate: no line in the whole log names a failure; the tail below is all there is"
                 exit 0
             }
             print "run-gate: failure lines from the whole log (" n " matched)"
-            shown = (n < cap) ? n : cap
-            for (i = 1; i <= shown; i++) print kept[i]
+            room = cap - n1
+            if (room > n2) room = n2
+            # Merge the kept tier-1 lines with the first `room` tier-2 lines,
+            # both already in log order.
+            i = 1; j = 1
+            while (i <= n1 || j <= room) {
+                if (j > room || (i <= n1 && at1[i] < at2[j])) { print line[at1[i]]; i++ }
+                else { print line[at2[j]]; j++ }
+            }
             if (n > cap) print "run-gate: failure block capped at " cap " of " n " lines"
             print "run-gate: end of failure lines; the last 40 lines of the log follow"
         }' "$1"

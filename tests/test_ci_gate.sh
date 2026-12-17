@@ -350,6 +350,145 @@ len=$(grep -F "FAILED tests/t.py::test_long" "$WORK/long_fail/stdout" | head -1 
 [ -n "$len" ] && [ "$len" -le 400 ]
 check "a matched line is cut to 400 characters (got ${len:-none})" "$?"
 
+# pytest prints captured output BEFORE its short summary, and `ERROR: ` is a
+# generic pattern any test output can carry (kata jibot-code#qr2k): 250 such
+# lines used to fill the cap before the FAILED node line, and the block named
+# no test. The harness-only lines are kept first; the generic ones fill the
+# rest, and everything prints in log order.
+noise=""
+i=1
+while [ "$i" -le 250 ]; do
+    noise="${noise}ERROR: captured log line $i
+"
+    i=$((i+1))
+done
+plan crowded rc=1 "out=${noise}=========================== short test summary info ============================
+FAILED tests/test_loud.py::test_loud - assert False
+1 failed, 3 passed in 9.10s
+test-gate: pytest FAILED (9s)" "tail=$passing"
+run crowded
+S="$WORK/crowded/stdout"
+has "$S" "FAILED tests/test_loud.py::test_loud - assert False" "a FAILED line after 250 ERROR: lines is still named"
+has "$S" "1 failed, 3 passed in 9.10s" "and so is the result line"
+has "$S" "test-gate: pytest FAILED (9s)" "and the lane verdict"
+has "$S" "run-gate: failure block capped at 200 of 254 lines" "the cap still counts every matched line"
+eq "$(grep -c "^ERROR: captured log line" "$S")" 196 "the generic lines fill what the harness lines leave"
+has "$S" "ERROR: captured log line 196" "the generic lines kept are the first ones"
+hasnt "$S" "ERROR: captured log line 197" "and none past the room left"
+last_noise=$(grep -n "^ERROR: captured log line 196$" "$S" | head -1 | cut -d: -f1)
+first_node=$(grep -nF "FAILED tests/test_loud.py::test_loud" "$S" | head -1 | cut -d: -f1)
+[ -n "$last_noise" ] && [ -n "$first_node" ] && [ "$last_noise" -lt "$first_node" ]
+check "the kept lines print in log order" "$?"
+
+# A captured line that merely CONTAINS a harness phrase is not a harness
+# line: 250 of them must not fill tier 1 ahead of the real node line.
+fakes=""
+i=1
+while [ "$i" -le 125 ]; do
+    fakes="${fakes}ERROR: subprocess crashed while running job $i
+ERROR: see the short test summary info for $i
+"
+    i=$((i+1))
+done
+plan crowded_phrases rc=1 "out=${fakes}worker 'gw2' crashed while running 'tests/test_w.py::test_w'
+=========================== short test summary info ============================
+FAILED tests/test_w.py::test_w - worker 'gw2' crashed while running 'tests/test_w.py::test_w'
+1 failed in 3.00s" "tail=$passing"
+run crowded_phrases
+S="$WORK/crowded_phrases/stdout"
+has "$S" "FAILED tests/test_w.py::test_w - worker" "a node line after 250 harness-phrase captures is still named"
+has "$S" "worker 'gw2' crashed while running 'tests/test_w.py::test_w'" "the real xdist crash line is named"
+has "$S" "=========================== short test summary info" "the real summary header is named"
+eq "$(grep -c "^ERROR: subprocess crashed while running job" "$S")" 98 "the phrase captures are generic, and fill only the room left"
+
+# Unprefixed lookalikes too: only xdist's repr-quoted form is tier 1.
+bare=""
+i=1
+while [ "$i" -le 250 ]; do
+    bare="${bare}worker gw0 crashed while running job $i
+"
+    i=$((i+1))
+done
+plan crowded_bare rc=1 "out=${bare}=========================== short test summary info ============================
+FAILED tests/test_b.py::test_b - boom
+1 failed in 1.00s" "tail=$passing"
+run crowded_bare
+has "$WORK/crowded_bare/stdout" "FAILED tests/test_b.py::test_b - boom" "unquoted crash lookalikes do not crowd the node line out"
+hasnt "$WORK/crowded_bare/stdout" "worker gw0 crashed while running job" "and are not failure lines at all"
+
+# A colored pytest run: the escapes are stripped before matching.
+esc=$(printf '\033')
+plan colored rc=1 "out=${esc}[36m${esc}[1m=========================== short test summary info ============================${esc}[0m
+${esc}[31mFAILED${esc}[0m tests/test_c.py::test_c - boom" "tail=$passing"
+run colored
+has "$WORK/colored/stdout" "FAILED tests/test_c.py::test_c - boom" "a colored node line is named, without its escapes"
+has "$WORK/colored/stdout" "(2 matched)" "and so is the colored summary header"
+
+# pytest's captured log records pad the level (`ERROR    name:file:line`),
+# colored or not, and print before the summary: they are not node lines.
+logs=""
+i=1
+while [ "$i" -le 250 ]; do
+    logs="${logs}${esc}[31mERROR   ${esc}[0m root:test_l.py:$i boom $i
+ERROR    root:test_l.py:$i plain $i
+ERROR     worker:test_l.py:$i spaced logger $i
+"
+    i=$((i+1))
+done
+plan crowded_logs rc=1 "out=${logs}=========================== short test summary info ============================
+ERROR tests/test_l.py::test_l - fixture boom
+1 error in 1.00s" "tail=$passing"
+run crowded_logs
+has "$WORK/crowded_logs/stdout" "ERROR tests/test_l.py::test_l - fixture boom" "750 captured ERROR log records do not crowd the node line out"
+has "$WORK/crowded_logs/stdout" "(3 matched)" "and are not failure lines at all"
+
+# A session-level collection error has an empty node id: two spaces.
+plan session_err rc=1 "out=ERROR  - pytest.UsageError: bad option
+1 error in 0.10s" "tail=$passing"
+run session_err
+has "$WORK/session_err/stdout" "ERROR  - pytest.UsageError: bad option" "a session-level ERROR summary line is named"
+
+# repr() picks double quotes for a node id holding an apostrophe.
+plan crash_dq rc=1 "out=worker 'gw2' crashed while running \"tests/t.py::test_q[can't]\"" "tail=$passing"
+run crash_dq
+has "$WORK/crash_dq/stdout" "worker 'gw2' crashed while running \"tests/t.py::test_q[can't]\"" "a double-quoted xdist crash line is named"
+
+# The merge is in log order on both sides: generic, harness, generic, harness.
+plan interleaved rc=1 "out=ERROR: generic one
+FAILED tests/t.py::test_a - boom
+not ok 2 generic two
+FAILED tests/t.py::test_b - boom
+  FAIL: generic three" "tail=$passing"
+run interleaved
+sed -n '/^run-gate: failure lines from the whole log/,/^run-gate: end of failure lines/p' "$WORK/interleaved/stdout" > "$WORK/interleaved/block"
+printf '%s\n' "run-gate: failure lines from the whole log (5 matched)" "ERROR: generic one" \
+    "FAILED tests/t.py::test_a - boom" "not ok 2 generic two" "FAILED tests/t.py::test_b - boom" \
+    "  FAIL: generic three" "run-gate: end of failure lines; the last 40 lines of the log follow" > "$WORK/interleaved/want"
+cmp -s "$WORK/interleaved/block" "$WORK/interleaved/want"
+check "tiers interleave in exact log order" "$?"
+
+# More harness lines than the cap: they alone fill it, in log order.
+plan many_tier1 rc=1 "out=${noise}${many}" "tail=$passing"
+run many_tier1
+eq "$(grep -cF "FAILED tests/t.py::" "$WORK/many_tier1/stdout")" 200 "250 node lines alone fill the cap"
+eq "$(grep -c "^ERROR: captured log line" "$WORK/many_tier1/stdout")" 0 "and leave no room for generic lines"
+has "$WORK/many_tier1/stdout" "capped at 200 of 500 lines" "and the count is the whole match"
+
+# The cut counts bytes (LC_ALL=C), so it must not split a multibyte UTF-8
+# character. A 29-byte prefix and 3-byte euro signs put byte 400 inside one.
+euros=""
+i=1
+while [ "$i" -le 300 ]; do euros="${euros}€"; i=$((i+1)); done
+plan utf8_fail rc=1 "out=FAILED tests/t.py::test_u - x${euros}" "tail=$passing"
+run utf8_fail
+grep -F "FAILED tests/t.py::test_u" "$WORK/utf8_fail/stdout" | head -1 > "$WORK/utf8_fail/line"
+bytes=$(LC_ALL=C awk '{ print length($0) }' "$WORK/utf8_fail/line")
+[ "${bytes:-0}" -le 400 ] && [ "${bytes:-0}" -ge 398 ]
+check "a non-ASCII line is cut to at most 400 bytes and no more than one character short (got ${bytes:-none})" "$?"
+python3 -c 'import sys; open(sys.argv[1], "rb").read().decode("utf-8")' "$WORK/utf8_fail/line" 2>/dev/null
+check "the cut line is valid UTF-8" "$?"
+eq "$(LC_ALL=C awk '{ print length($0) }' "$WORK/utf8_fail/line")" 398 "the cut backs off to the last whole character"
+
 plan green_quiet rc=0 "out=FAILED tests/t.py::test_x - not really"
 run green_quiet
 hasnt "$WORK/green_quiet/stdout" "run-gate: failure lines" "a passed gate prints no failure block"
